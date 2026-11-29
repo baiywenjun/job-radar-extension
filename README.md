@@ -19,6 +19,7 @@
 > | **S8** | **启用 / 停用** | **弹窗顶部一个总开关：停用后所有页面立刻停止抽取与判定，零请求、零费用** |
 >
 > 详细实施记录见 `docs/PLAN-01-implementation.md`，设计与取舍见 `docs/REFACTOR-01-model-verdict.md`，六站真机验证清单（可回填）见 `docs/VERIFY-01-six-sites.md`。
+> 想看整体设计与每处取舍的理由，直接双击 **`岗位雷达-软件设计说明.html`**——单文件、零外链，浏览器打开即可读。
 
 ---
 
@@ -514,6 +515,7 @@ job-radar/
 ├── manifest.json
 ├── icons/
 ├── preview.html           # 自包含预览页（npm run build:preview 生成）
+├── 岗位雷达-软件设计说明.html  # 完整设计说明书：需求、架构、数据、契约、测试（单文件，零外链）
 ├── src/
 │   ├── common/
 │   │   ├── util.js        # 文本归一化、词条匹配、薪资/经验解析
@@ -527,7 +529,7 @@ job-radar/
 │   │   ├── history.js     # 判定轨迹：剪切日志条目、时间线、跨标准不可比
 │   │   └── db.js          # IndexedDB 封装（v3：新增追加式 verdictlog）
 │   ├── content/
-│   │   ├── adapters.js    # 四个站点的选择器与详情页判定
+│   │   ├── adapters.js    # 六个站点的选择器与详情页判定
 │   │   ├── extract.js     # 抽取：选择器 → 几何/字号 → 标题解析 → 文本启发
 │   │   ├── diagnose.js    # 页面诊断：生成可复制的 DOM 骨架报告（免 F12 校准）
 │   │   ├── panel.js       # 侧栏面板（Shadow DOM 隔离）+ 收起态图标
@@ -544,10 +546,11 @@ job-radar/
 │       ├── view-profiles.js  # 标准编辑 + 试跑
 │       ├── view-library.js   # 岗位库 + 检查器（含判定历史）+ 导出
 │       └── view-settings.js  # 模型 API + 判定行为 + 发给模型的内容
-├── tests/                 # 28 个测试套件，1192 条断言
+├── tests/                 # 29 个测试套件，1232 条断言
 ├── docs/
 │   ├── PLAN-01-implementation.md
-│   └── REFACTOR-01-model-verdict.md
+│   ├── REFACTOR-01-model-verdict.md
+│   └── VERIFY-01-six-sites.md
 └── README.md
 ```
 

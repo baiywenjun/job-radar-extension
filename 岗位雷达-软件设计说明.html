@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>岗位雷达 · 软件设计说明书 v0.3.3</title>
+<style>
+  :root{
+    --bg:#fbfbfa; --paper:#ffffff; --ink:#181818; --ink2:#3f3f3f; --muted:#78736c;
+    --line:#e7e4df; --line2:#f0eeea;
+    --accent:#d9480f; --accent2:#f76707; --soft:#fff4ed; --softline:#ffd8be;
+    --green:#2f9e44; --greenbg:#ebfbee; --greenline:#c3f0ca;
+    --amber:#b06a00; --amberbg:#fff9db; --amberline:#ffe8a3;
+    --red:#b42318; --redbg:#fff5f5; --redline:#ffd7d5;
+    --blue:#1c5fa8; --bluebg:#eef5fd; --blueline:#cfe3f8;
+    --code:#f5f6f8;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    font-size:15px; line-height:1.75; -webkit-font-smoothing:antialiased;
+  }
+  .shell{display:grid; grid-template-columns:236px minmax(0,1fr); gap:0; max-width:1240px; margin:0 auto}
+
+  /* ---------- 侧栏 ---------- */
+  aside{
+    position:sticky; top:0; align-self:start; height:100vh; overflow-y:auto;
+    padding:30px 18px 40px 24px; border-right:1px solid var(--line);
+  }
+  .brandmark{display:flex; align-items:center; gap:9px; margin-bottom:4px}
+  .dot{width:9px; height:9px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 4px var(--soft)}
+  .brandmark b{font-size:14.5px; letter-spacing:.2px}
+  .sub{font-size:11.5px; color:var(--muted); margin:0 0 22px 18px; font-family:var(--mono)}
+  nav{display:flex; flex-direction:column; gap:1px}
+  nav a{
+    display:block; padding:5px 9px 5px 10px; border-radius:6px; text-decoration:none;
+    color:var(--ink2); font-size:13px; line-height:1.5; border-left:2px solid transparent;
+  }
+  nav a:hover{background:#f4f2ee; color:var(--ink)}
+  nav a.on{background:var(--soft); color:var(--accent); border-left-color:var(--accent); font-weight:600}
+  nav a.lv2{padding-left:22px; font-size:12.5px; color:var(--muted)}
+  nav a.lv2.on{color:var(--accent)}
+  .navgroup{margin-top:14px; font-size:10.5px; letter-spacing:.12em; color:#a8a29a; text-transform:uppercase; padding-left:10px}
+
+  /* ---------- 正文 ---------- */
+  main{padding:44px 48px 96px; min-width:0}
+  .doc-head{margin-bottom:38px}
+  .kicker{font-family:var(--mono); font-size:11px; letter-spacing:.16em; color:var(--accent); text-transform:uppercase}
+  h1{font-size:30px; line-height:1.3; margin:8px 0 6px; letter-spacing:-.4px; font-weight:700}
+  .lede{font-size:15.5px; color:var(--ink2); margin:0 0 18px; max-width:74ch}
+  .meta{display:flex; flex-wrap:wrap; gap:0 26px; padding:14px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:12.5px}
+  .meta div{display:flex; gap:7px}
+  .meta dt{color:var(--muted)}
+  .meta dd{margin:0; font-family:var(--mono); font-size:12px; color:var(--ink)}
+
+  h2{font-size:21px; margin:52px 0 14px; padding-bottom:9px; border-bottom:1px solid var(--line); letter-spacing:-.2px; scroll-margin-top:18px}
+  h2 .num{color:var(--accent); font-family:var(--mono); font-size:16px; margin-right:9px; font-weight:600}
+  h3{font-size:15.5px; margin:30px 0 9px; color:var(--ink); letter-spacing:-.1px; scroll-margin-top:18px}
+  h4{font-size:13.5px; margin:20px 0 7px; color:var(--ink2)}
+  p{margin:9px 0; max-width:78ch}
+  ul,ol{margin:9px 0; padding-left:22px; max-width:78ch}
+  li{margin:4px 0}
+  strong{font-weight:650}
+  a{color:var(--accent)}
+  code{font-family:var(--mono); font-size:12.5px; background:var(--code); padding:1.5px 5px; border-radius:4px; color:#8a3410}
+
+  .callout{
+    margin:18px 0; padding:13px 16px; border-radius:8px; border:1px solid var(--line);
+    background:var(--paper); border-left:3px solid var(--accent); font-size:13.5px;
+  }
+  .callout p{margin:5px 0}
+  .callout .t{font-weight:650; font-size:13px; display:block; margin-bottom:3px}
+  .callout.warn{border-left-color:var(--amber); background:var(--amberbg); border-color:var(--amberline)}
+  .callout.bad{border-left-color:var(--red); background:var(--redbg); border-color:var(--redline)}
+  .callout.ok{border-left-color:var(--green); background:var(--greenbg); border-color:var(--greenline)}
+  .callout.info{border-left-color:var(--blue); background:var(--bluebg); border-color:var(--blueline)}
+
+  /* 表格 */
+  .tw{overflow-x:auto; margin:14px 0 18px; border:1px solid var(--line); border-radius:8px; background:var(--paper)}
+  table{border-collapse:collapse; width:100%; font-size:13px}
+  th,td{text-align:left; padding:9px 13px; border-bottom:1px solid var(--line2); vertical-align:top}
+  th{background:#f7f6f3; font-weight:650; font-size:12px; color:var(--ink2); white-space:nowrap; letter-spacing:.02em}
+  tr:last-child td{border-bottom:none}
+  td.mono,th.mono{font-family:var(--mono); font-size:12px}
+  tbody tr:hover{background:#fdfdfc}
+  caption{caption-side:bottom; text-align:left; font-size:11.5px; color:var(--muted); padding:7px 13px}
+
+  /* 徽标 */
+  .b{display:inline-block; padding:0 6px; border-radius:4px; font-size:11px; line-height:1.65; border:1px solid; font-family:var(--mono); white-space:nowrap}
+  .b.g{background:var(--greenbg); border-color:var(--greenline); color:var(--green)}
+  .b.a{background:var(--amberbg); border-color:var(--amberline); color:var(--amber)}
+  .b.r{background:var(--redbg); border-color:var(--redline); color:var(--red)}
+  .b.n{background:#f4f2ee; border-color:var(--line); color:var(--muted)}
+  .b.o{background:var(--soft); border-color:var(--softline); color:var(--accent)}
+
+  /* 架构分层 */
+  .stack{margin:18px 0 8px; display:flex; flex-direction:column; gap:8px}
+  .layer{
+    background:var(--paper); border:1px solid var(--line); border-radius:9px; padding:12px 14px;
+    display:grid; grid-template-columns:132px 1fr; gap:14px; align-items:start;
+  }
+  .layer .lname{font-size:12px; font-weight:650; color:var(--ink2); line-height:1.45}
+  .layer .lname span{display:block; font-family:var(--mono); font-size:10.5px; color:var(--muted); font-weight:400; margin-top:2px}
+  .cells{display:flex; flex-wrap:wrap; gap:6px}
+  .cell{
+    font-size:11.5px; font-family:var(--mono); padding:3px 8px; border-radius:5px;
+    background:var(--code); color:#5a5248; border:1px solid var(--line);
+  }
+  .cell.hi{background:var(--soft); border-color:var(--softline); color:var(--accent); font-weight:600}
+  .cell.mut{background:#faf9f7; color:#a09a92}
+  .boundary{
+    display:flex; align-items:center; gap:10px; margin:2px 0; font-size:11px; color:var(--accent);
+    font-family:var(--mono); letter-spacing:.02em;
+  }
+  .boundary:before,.boundary:after{content:""; flex:1; border-top:1px dashed var(--softline)}
+
+  /* 流程/闸门 */
+  .gates{display:flex; align-items:stretch; gap:0; flex-wrap:wrap; margin:16px 0}
+  .gate{
+    flex:1 1 150px; min-width:150px; background:var(--paper); border:1px solid var(--line);
+    border-radius:8px; padding:11px 13px;
+  }
+  .gate b{display:block; font-size:12.5px; margin-bottom:2px}
+  .gate small{font-size:11.5px; color:var(--muted); line-height:1.5; display:block}
+  .gate.hit{border-color:var(--greenline); background:var(--greenbg)}
+  .gate.blk{border-color:var(--amberline); background:var(--amberbg)}
+  .garr{align-self:center; padding:0 7px; color:#c9c2b8; font-size:15px}
+
+  /* 时序 */
+  ol.steps{list-style:none; padding:0; counter-reset:s; max-width:82ch}
+  ol.steps li{
+    counter-increment:s; position:relative; padding:0 0 15px 34px; margin:0;
+    border-left:1px solid var(--line); margin-left:11px;
+  }
+  ol.steps li:last-child{border-left-color:transparent; padding-bottom:0}
+  ol.steps li:before{
+    content:counter(s); position:absolute; left:-11px; top:1px; width:21px; height:21px;
+    border-radius:50%; background:var(--paper); border:1px solid var(--softline); color:var(--accent);
+    font-size:11px; font-family:var(--mono); display:flex; align-items:center; justify-content:center; font-weight:600;
+  }
+  ol.steps b{font-size:13.5px}
+  ol.steps span{display:block; font-size:12.5px; color:var(--ink2); line-height:1.65}
+
+  pre{
+    background:var(--code); border:1px solid var(--line); border-radius:8px; padding:13px 15px;
+    overflow-x:auto; font-family:var(--mono); font-size:12px; line-height:1.65; color:#3a3a3a; margin:12px 0;
+  }
+  pre .c{color:#8f8a82}
+  pre .k{color:var(--accent)}
+
+  .kv{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0}
+  .kvc{background:var(--paper); border:1px solid var(--line); border-radius:8px; padding:12px 14px}
+  .kvc b{display:block; font-size:12.5px; margin-bottom:3px}
+  .kvc span{font-size:12.5px; color:var(--ink2); line-height:1.6}
+
+  .two{display:grid; grid-template-columns:1fr 1fr; gap:16px; margin:14px 0}
+  @media (max-width:980px){
+    .shell{grid-template-columns:1fr}
+    aside{position:static; height:auto; border-right:none; border-bottom:1px solid var(--line); padding:20px}
+    nav{flex-direction:row; flex-wrap:wrap; gap:4px}
+    nav a{border-left:none; border:1px solid var(--line); font-size:12px}
+    nav a.lv2,nav a.on{border-left:1px solid var(--line)}
+    .navgroup{display:none}
+    main{padding:28px 20px 70px}
+    .two,.kv{grid-template-columns:1fr}
+    .layer{grid-template-columns:1fr; gap:8px}
+  }
+  @media print{
+    aside{display:none} .shell{grid-template-columns:1fr} main{padding:0}
+    body{background:#fff; font-size:11pt} h2{page-break-after:avoid}
+    .tw,table,pre{page-break-inside:avoid}
+  }
+  footer{margin-top:56px; padding-top:18px; border-top:1px solid var(--line); font-size:12px; color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<aside>
+  <div class="brandmark"><span class="dot"></span><b>岗位雷达</b></div>
+  <div class="sub">设计说明书 v1.0</div>
+  <nav id="toc">
+    <a href="#s0">文档信息</a>
+    <div class="navgroup">设计主体</div>
+    <a href="#s1">1　概述</a>
+    <a href="#s2">2　需求与范围</a>
+    <a href="#s3">3　总体架构</a>
+    <a href="#s4">4　站点适配层</a>
+    <a href="#s5">5　采集与清洗</a>
+    <a href="#s6">6　数据设计</a>
+    <a href="#s7">7　判定引擎</a>
+    <a href="#s8">8　落库与成本</a>
+    <a href="#s9">9　判定历史</a>
+    <a href="#s10">10　界面与产出</a>
+    <a href="#s11">11　质量保障</a>
+    <a href="#s12">12　局限与风险</a>
+    <a href="#s13">13　演进与附录</a>
+  </nav>
+</aside>
+
+<main>
+
+<div class="doc-head" id="s0">
+  <div class="kicker">Software Design Document</div>
+  <h1>岗位雷达 · 软件设计说明书</h1>
+  <p class="lede">一个只在你自己看得见的那一页工作的 JD 结构化记录仪：把招聘详情页的正文抽出来，交给你自己写的判定标准判一遍，用来区分「真在建设的岗位」和「外包换名 / 培训招生 / 长期挂着的僵尸岗」。</p>
+  <dl class="meta">
+    <div><dt>对应版本</dt><dd>v0.3.3</dd></div>
+    <div><dt>文档版本</dt><dd>v1.0</dd></div>
+    <div><dt>更新日期</dt><dd>2026-11-29</dd></div>
+    <div><dt>代码规模</dt><dd>22 个 JS / 9,455 行</dd></div>
+    <div><dt>测试</dt><dd>29 套件 / 1,232 条</dd></div>
+    <div><dt>运行形态</dt><dd>Chrome MV3 扩展</dd></div>
+  </dl>
+</div>
+
+<h2 id="s1"><span class="num">1</span>概述</h2>
+
+<h3>1.1 定位</h3>
+<p>市面上的招聘聚合工具在做「更大范围的检索」，本工具做的是相反方向的事：<strong>把你自己正在看的那一个岗位读透，并且留下可复核的证据</strong>。它不扩大信息面，只提高单条信息的信噪比。</p>
+<p>产出物是三样东西：一份结构化的岗位记录、一份可复盘的判定结论（档位 + 一句话结论 + 逐字证据）、一份能拿去做统计的导出表。</p>
+
+<h3>1.2 设计目标</h3>
+<div class="kv">
+  <div class="kvc"><b>结论必须可复核</b><span>任何加减分都要给出理由；模型的每条证据都要能在 JD 原文里逐字找到，找不到就标记，不静默丢弃。</span></div>
+  <div class="kvc"><b>离线可用、失败可降级</b><span>本地词库毫秒出结果，模型只是叠加层。没有 Key、断网、限流、格式错，面板照常工作并写明降级原因。</span></div>
+  <div class="kvc"><b>成本可见、可拦</b><span>缓存不重复调、每日上限、429 冷却、外发确认。每一层都拦在「发请求之前」。</span></div>
+  <div class="kvc"><b>不越界</b><span>只读当前页、只写本机、只发给你自己配的 API。不翻页、不并发、不采集个人信息、不对外提供数据。</span></div>
+</div>
+
+<h3>1.3 明确不做什么</h3>
+<p>这一节比功能列表更重要，因为它同时是产品边界与合规边界：</p>
+<ul>
+  <li><strong>不批量翻页、不抓搜索结果、不并发请求</strong>——只在你看的那一页、你点的那一下工作。</li>
+  <li><strong>不绕过登录、验证码、访问控制。</strong></li>
+  <li><strong>不采集招聘者姓名、联系方式等个人信息</strong>——入库字段里刻意没有简历与 HR 信息。</li>
+  <li><strong>不主动外发数据</strong>——只有你自己配的模型 API 会收到内容，且仅限当前岗位的字段与 JD；其余全部留在本机 IndexedDB。</li>
+  <li><strong>不做对外提供或商业化</strong>——一旦对外分发数据，性质就从「个人辅助阅读」变成「招聘信息服务」。</li>
+</ul>
+<div class="callout info">
+  <span class="t">边界依据</span>
+  <p>北京互联网法院 2026-06 生效判决（首例适用《反不正当竞争法》第十三条第三款「数据专款」）认定的不正当竞争，行为要件是<strong>绕过登录验证/访问权限 + 批量抓取 + 对外提供 + 经营者身份</strong>四项叠加。本工具在架构上逐条避开这四项：无自动翻页、无并发、无对外接口、无服务端。平台《服务协议》仍普遍禁止自动化采集，账号风险由使用者自行评估。</p>
+</div>
+
+<h3>1.4 术语</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:132px">术语</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td class="mono">jobKey</td><td>岗位唯一键，由「平台 | 公司 | 职位 | 薪资」拼成。同一岗位在六个站点是六条独立记录。</td></tr>
+<tr><td class="mono">Profile（判定标准）</td><td>用户自写的岗位分析要求，含四段：岗位名、分析要求、必要项（mustHave）、红线（redFlags）。每次编辑 <code>version</code> 自增。</td></tr>
+<tr><td class="mono">Verdict（判定结论）</td><td>一次判定的完整产物：档位、分数、置信度、一句话结论、证据、缺失项、风险项、用量。</td></tr>
+<tr><td class="mono">档位 grade</td><td>五档：<span class="b g">strong</span> <span class="b n">neutral</span> <span class="b a">weak</span> <span class="b r">poor</span> <span class="b n">insufficient</span>。分数由档位映射得出，不是模型的自由输出。</td></tr>
+<tr><td class="mono">cacheKey</td><td>缓存指纹：岗位｜标准版本｜提示词版本｜模型名｜JD 指纹。任一项变化即视为新问题。</td></tr>
+<tr><td class="mono">sourceNotes</td><td>随 JD 一起发给模型的「已知缺陷说明」，例如「已剔除 6 处页面控件」「薪资未识别，勿推测」。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="s2"><span class="num">2</span>需求与范围</h2>
+
+<h3>2.1 功能需求（按交付阶段）</h3>
+<p>需求不是一次性写完的，而是九轮迭代叠加出来的。下表按阶段列，便于追溯每一项能力是为什么出现的。</p>
+<div class="tw">
+<table>
+<thead><tr><th style="width:46px">阶段</th><th style="width:74px">版本</th><th style="width:150px">能力</th><th>具体内容</th></tr></thead>
+<tbody>
+<tr><td class="mono">S1</td><td class="mono">0.2.0</td><td>配置地基</td><td>弹窗三视图（判定标准 / 岗位库 / 设置）；Key 管理；连通性测试；判定标准 CRUD 与版本自增。</td></tr>
+<tr><td class="mono">S2</td><td class="mono">0.2.2</td><td>判定主链路</td><td>打开岗位自动判定；流式回推；切岗位即取消；档位映射分数；双通路结果同屏对比。</td></tr>
+<tr><td class="mono">S3</td><td class="mono">0.2.4</td><td>成本与可信</td><td>三级闸门（缓存 / 冷却 / 日限额）；用量与费用统计；证据逐字回查；外发确认卡。</td></tr>
+<tr><td class="mono">S3.5</td><td class="mono">0.2.5</td><td>脏输入治理</td><td>正文剔除页面控件文案；BOSS 私有区字形薪资还原；公司名不再串左侧列表卡片。</td></tr>
+<tr><td class="mono">S4</td><td class="mono">0.2.6</td><td>调试与产出</td><td>试跑（不写库/不计次）；最近一次 payload 逐字查看（Key 打码）；数据检查器；导出 CSV / MD / JSON。</td></tr>
+<tr><td class="mono">S5</td><td class="mono">0.3.0</td><td>对照与发布</td><td>同一岗位的判定历史与档位轨迹（db v3）；落库顺序抽离；全量回归与验证清单。</td></tr>
+<tr><td class="mono">S6</td><td class="mono">0.3.1</td><td>站点扩展</td><td>新增智联招聘、前程无忧；岗位记录带来源三元组；导出增列。</td></tr>
+<tr><td class="mono">S7</td><td class="mono">0.3.2</td><td>面板收起</td><td>收成 44×44 方形透明图标；三态角标（档位 / 判定中 / 待处理）；收起偏好持久化。</td></tr>
+<tr><td class="mono">S8</td><td class="mono">0.3.3</td><td>启用 / 停用</td><td>弹窗顶部总开关；停用即拆卸面板与页面监听；后台兜底拒绝在途判定请求。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>2.2 非功能需求与对应的设计手法</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:150px">非功能要求</th><th style="width:230px">手法</th><th>落点</th></tr></thead>
+<tbody>
+<tr><td>离线可用</td><td>本地词库作为第一层结果</td><td><code>rules.js</code> 纯函数打分，不依赖网络；模型结论到达后原地替换。</td></tr>
+<tr><td>响应快</td><td>先渲染规则结果，模型增量刷新</td><td>面板不等待网络，避免「一片空白等 8 秒」。</td></tr>
+<tr><td>隐私</td><td>Key 只在 service worker；数据只落扩展 origin</td><td>内容脚本无 Key、不发网络请求；内容脚本的 IndexedDB 一律走消息交给 SW 写入。</td></tr>
+<tr><td>成本可控</td><td>三级闸门 + 月度提醒</td><td>任一闸门拦住即不发请求；缓存命中优先于限额。</td></tr>
+<tr><td>可诊断</td><td>每字段带来源标签；一键复制诊断</td><td>BOSS 拦截 F12，校准路径不依赖开发者工具。</td></tr>
+<tr><td>抗改版</td><td>选择器 → 几何/字号 → 标题解析 → 文本启发</td><td>四级降级，任何一级单独失效都不至于整体空。</td></tr>
+<tr><td>结论可比</td><td>模型只出档位，分数本地映射</td><td>同一 JD 两次调用不会出现「分数差十几分」。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>2.3 范围外</h3>
+<ul>
+  <li>自动投递、自动打招呼、批量打招呼。</li>
+  <li>列表页 N 个岗位批量判定（撞前述判例的「批量抓取」要件）。</li>
+  <li>多设备同步、云端账号、团队共享。</li>
+  <li>除 OpenAI 兼容协议之外的模型 SDK 适配。</li>
+</ul>
+
+<h2 id="s3"><span class="num">3</span>总体架构</h2>
+
+<h3>3.1 三个执行环境</h3>
+<p>Chrome MV3 把扩展拆成三个互不信任的执行环境，本设计的所有边界都从这个事实推出来。</p>
+
+<div class="stack">
+  <div class="layer">
+    <div class="lname">页面上下文<span>content script</span></div>
+    <div class="cells">
+      <span class="cell">adapters.js</span><span class="cell">extract.js</span><span class="cell">panel.js</span>
+      <span class="cell">main.js</span><span class="cell">diagnose.js</span>
+      <span class="cell mut">持有：DOM、页面 URL</span>
+      <span class="cell mut">不持有：API Key</span>
+    </div>
+  </div>
+
+  <div class="boundary">唯一通道：chrome.runtime 消息 / 长端口 ·  此线不得传 Key，不得直接发模型请求</div>
+
+  <div class="layer">
+    <div class="lname">后台服务<span>service worker</span></div>
+    <div class="cells">
+      <span class="cell hi">sw.js　路由与安全边界</span>
+      <span class="cell hi">judge.js　唯一发网络请求</span>
+      <span class="cell hi">persist.js　落库顺序</span>
+      <span class="cell mut">持有：API Key、网络权限</span>
+    </div>
+  </div>
+
+  <div class="boundary">读写 ·  配置进 storage，业务数据进 IndexedDB（均在扩展 origin）</div>
+
+  <div class="layer">
+    <div class="lname">存储<span>扩展 origin</span></div>
+    <div class="cells">
+      <span class="cell">chrome.storage.local<br>settings / profiles</span>
+      <span class="cell">IndexedDB jr-radar v3<br>jobs / verdicts / verdictlog / usage</span>
+    </div>
+  </div>
+
+  <div class="layer">
+    <div class="lname">弹窗<span>popup page</span></div>
+    <div class="cells">
+      <span class="cell">popup.js</span><span class="cell">view-profiles.js</span>
+      <span class="cell">view-library.js</span><span class="cell">view-settings.js</span>
+      <span class="cell">export.js（纯函数层）</span>
+    </div>
+  </div>
+
+  <div class="layer">
+    <div class="lname">外部<span>唯一出口</span></div>
+    <div class="cells"><span class="cell">OpenAI 兼容 /chat/completions（DeepSeek 为主力）</span></div>
+  </div>
+</div>
+
+<h3>3.2 为什么必须走 service worker</h3>
+<p>三条硬约束，任意一条都足以否掉「内容脚本直连模型」：</p>
+<ol>
+  <li><strong>Key 暴露。</strong>内容脚本运行在招聘站点页面上下文里，Key 进内存等于交给一个不受你控制的页面；站点自己的一次数据上报就可能带出去。</li>
+  <li><strong>CORS / CSP。</strong>模型 API 不给 <code>zhipin.com</code> 开 CORS，招聘站点的 CSP 也会拦 <code>connect-src</code>。service worker 走扩展自身 origin，配合 <code>host_permissions</code> 可直接通过。</li>
+  <li><strong>成本与可观测性。</strong>缓存、限流、重试、Token 计数集中在一处才管得住；散在多个 tab 里必然失控。</li>
+</ol>
+<div class="callout warn">
+  <span class="t">代价：MV3 的 service worker 会被回收（约 30 秒空闲）</span>
+  <p>因此<strong>长请求必须用 <code>chrome.runtime.connect</code> 长端口保活</strong>，不能用一次性 <code>sendMessage</code>——回调会随 worker 休眠一起丢失。判定结果通过端口分块回推，面板侧累积渲染。</p>
+</div>
+
+<h3>3.3 一次判定的完整时序</h3>
+<ol class="steps">
+  <li><b>抽取</b><span>内容脚本按适配器抽取字段与 JD，先本地词库打分并立即渲染。此时用户已经能看到结果。</span></li>
+  <li><b>前置检查</b><span>依次查：自动判定是否开启 → 是否有生效标准 → 是否配了 Key → 是否已同意外发。任一不满足就停在本地结果，底部写明原因。</span></li>
+  <li><b>建端口</b><span><code>chrome.runtime.connect</code> 建立长连接，发 <code>START</code>，带上 jobKey、JD、字段可信度说明。</span></li>
+  <li><b>三级闸门</b><span>service worker 侧依次查缓存 → 429 冷却 → 每日上限。缓存命中直接回旧结论并标「缓存 · N 分钟前」，不发请求。</span></li>
+  <li><b>发请求</b><span>写入 <code>settings.lastPayload</code>（Key 打码）后，以 SSE 流式请求模型。空闲超时逐块重置。</span></li>
+  <li><b>解析与校验</b><span>跨块拼帧 → 取 JSON → 契约校验（档位合法、置信度在 [0,1]）→ 证据逐字回查 → 档位映射分数。</span></li>
+  <li><b>回推与落库</b><span>结论先推回面板替换渲染，再走 <code>persist.js</code>：缓存 → 用量 → 轨迹，顺序固定。</span></li>
+</ol>
+
+<h3>3.4 模块职责</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:196px">模块</th><th style="width:88px">层</th><th>职责与关键约束</th></tr></thead>
+<tbody>
+<tr><td class="mono">common/switch.js</td><td>共用</td><td>启用 / 停用的<strong>唯一真值</strong>：<code>storage.local.jrEnabled</code> 单键 + 变更广播。弹窗、内容脚本、后台三处共用，谁都不再手写键名。</td></tr>
+<tr><td class="mono">common/sites.js</td><td>共用</td><td>六个站点的 id / 名称 / 短名 / 域名规则，<strong>唯一真值</strong>。适配器、导出、检查器都读它。</td></tr>
+<tr><td class="mono">common/rules.js</td><td>共用</td><td>五类族群词库 + 本地打分引擎，兼作模型结果的交叉校验。</td></tr>
+<tr><td class="mono">common/settings.js</td><td>共用</td><td>模型配置读写、数值收敛、Key 双落点（本地 / 仅本次会话）、冷却截止时间。</td></tr>
+<tr><td class="mono">common/profiles.js</td><td>共用</td><td>判定标准 CRUD、版本自增、生效标准回退、标题关键词预筛。</td></tr>
+<tr><td class="mono">common/prompt.js</td><td>共用</td><td>提示词与 payload 构造。<strong>sw 与试跑共用同一份</strong>，避免两处提示词漂移。</td></tr>
+<tr><td class="mono">common/verdict.js</td><td>共用</td><td>契约校验、档位→分数映射、证据逐字回查（normalizeText / quoteMatches）。</td></tr>
+<tr><td class="mono">common/history.js</td><td>共用</td><td>轨迹：日志条目剪裁、JD 同一性判断、时间线构建、汇总文案。</td></tr>
+<tr><td class="mono">common/db.js</td><td>共用</td><td>IndexedDB v3 封装，四张表，含轨迹裁剪与联动清空。</td></tr>
+<tr><td class="mono">content/adapters.js</td><td>页面</td><td>六站选择器与详情页判定。站点名与域名规则从 sites.js 取，不重复定义。</td></tr>
+<tr><td class="mono">content/extract.js</td><td>页面</td><td>抽取主链路：锚点定 JD → 圈详情区 → 逐字段四级降级 → 正文清洗。</td></tr>
+<tr><td class="mono">content/diagnose.js</td><td>页面</td><td>生成可复制的 DOM 骨架报告，替代开发者工具做校准。</td></tr>
+<tr><td class="mono">content/panel.js</td><td>页面</td><td>Shadow DOM 隔离的面板；字段来源标签、证据 chip、成本行、外发确认卡。</td></tr>
+<tr><td class="mono">content/main.js</td><td>页面</td><td>编排：抽取 → 规则打分 → 端口判定 → 局部刷新 → 保存。</td></tr>
+<tr><td class="mono">background/sw.js</td><td>后台</td><td>消息路由、端口通道、<strong>PRIVATE 白名单</strong>（拒绝内容脚本发私有消息）。</td></tr>
+<tr><td class="mono">background/judge.js</td><td>后台</td><td>请求构造、fetch、SSE 解析、失败分类与重试、闸门、成本。</td></tr>
+<tr><td class="mono">background/persist.js</td><td>后台</td><td>落库顺序：缓存 → 用量 → 轨迹。<strong>顺序有语义</strong>，失败等级不同。</td></tr>
+<tr><td class="mono">popup/export.js</td><td>弹窗</td><td>导出的纯函数层：CSV / MD / JSON 共用同一套字段口径。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="s4"><span class="num">4</span>站点适配层</h2>
+
+<h3>4.1 六站身份表</h3>
+<p>站点身份收在 <code>src/common/sites.js</code> 一处。此前站点信息散在适配器里、导出只认 <code>siteName</code>，加站点必然出现「面板写智联招聘、导出写 zhaopin」的漂移，所以先把身份收成唯一真值再扩展。</p>
+<div class="tw">
+<table>
+<caption>域名规则带边界锚 <code>(^|\.)</code>，否则 <code>ezhaopin.com</code> 这类仿冒域会命中。测试里有专门的反例断言。</caption>
+<thead><tr><th style="width:78px">id</th><th style="width:120px">名称</th><th style="width:64px">短名</th><th style="width:230px">域名规则</th><th>详情页形态</th></tr></thead>
+<tbody>
+<tr><td class="mono">zhipin</td><td>BOSS 直聘</td><td>BOSS</td><td class="mono">/(^|\.)zhipin\.com$/i</td><td>左右分栏，左列表 + 右滑出详情</td></tr>
+<tr><td class="mono">liepin</td><td>猎聘</td><td>猎聘</td><td class="mono">/(^|\.)liepin\.com$/i</td><td>独立详情页</td></tr>
+<tr><td class="mono">maimai</td><td>脉脉</td><td>脉脉</td><td class="mono">/(^|\.)maimai\.cn$/i</td><td>独立详情页 + 侧栏</td></tr>
+<tr><td class="mono">iguopin</td><td>国聘</td><td>国聘</td><td class="mono">/(^|\.)iguopin\.com$/i</td><td>独立详情页</td></tr>
+<tr><td class="mono">zhaopin</td><td>智联招聘</td><td>智联</td><td class="mono">/(^|\.)zhaopin\.com$/i</td><td><code>/jobdetail/…</code>；旧版 <code>jobs.zhaopin.com/&lt;ID&gt;.htm</code></td></tr>
+<tr><td class="mono">job51</td><td>前程无忧</td><td>无忧</td><td class="mono">/(^|\.)51job\.com$/i</td><td><code>jobs.51job.com/&lt;城市&gt;/&lt;ID&gt;.html</code>；新版 <code>we.51job.com/pc/jobdetail</code></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>4.2 适配器结构</h3>
+<p>一个适配器只有两件事：<strong>怎么从 DOM 里读</strong>（<code>selectors</code>），以及<strong>这个 URL 算不算岗位详情</strong>（<code>isDetailPage</code>）。站点名与域名规则一律从 sites.js 取。</p>
+<pre><span class="c">// 形状示意（非源码原文）</span>
+{
+  id: 'zhaopin',
+  name: S.nameOf('zhaopin'),        <span class="c">// 不在适配器里写死</span>
+  hostPattern: S.hostOf('zhaopin'),
+  isDetailPage: function (url) { ... },
+  selectors: {
+    jobTitle: [...], company: [...], salary: [...],
+    city: [...], experience: [...], jd: [...]
+  }
+}</pre>
+<p>每个字段都是<strong>候选数组</strong>而不是单个选择器：平台改版时通常只改其中一种写法，多候选能把失效窗口推迟很久。</p>
+
+<h3>4.3 详情页判定：公司页必须排除</h3>
+<p>这一步不做，用户浏览公司主页时也会被弹出岗位面板。两站的正反例：</p>
+<div class="two">
+  <div class="kvc">
+    <b>智联招聘</b>
+    <span><span class="b g">是</span> <code>/jobdetail/…</code>、旧版 <code>/&lt;ID&gt;.htm</code><br>
+    <span class="b r">否</span> <code>/companydetail/…</code>、城市列表页</span>
+  </div>
+  <div class="kvc">
+    <b>前程无忧</b>
+    <span><span class="b g">是</span> <code>/&lt;城市&gt;/&lt;ID&gt;.html</code>、<code>/pc/jobdetail?jobId=</code><br>
+    <span class="b r">否</span> <code>/company/…</code>、<code>/all/co…</code></span>
+  </div>
+</div>
+<div class="callout warn">
+  <span class="t">一个容易被「顺手修好」的坑</span>
+  <p>智联线上真实类名是 <code>.describtion</code>（拼写错误），改正成 <code>.description</code> 会直接取不到正文。前程无忧老版正文是 <code>.job_msg</code>。这两条已写进测试防回归——<strong>布局类名不要凭语感纠正</strong>。</p>
+</div>
+
+<h3>4.4 四级抽取与来源标签</h3>
+<p>每个字段都回传「来源」，面板上直接显示，抽不到就标灰。这是校准的唯一入口。</p>
+<div class="tw">
+<table>
+<thead><tr><th style="width:104px">标签</th><th style="width:100px">可信度</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td><span class="b g">选择器</span></td><td>高</td><td>适配器候选命中且通过合理性校验。</td></tr>
+<tr><td><span class="b g">详情区</span></td><td>高</td><td>在几何判定出的详情面板范围内命中，抗类名改版。</td></tr>
+<tr><td><span class="b a">结构推断</span></td><td>中</td><td>选择器全失效，按字号/位置/文本形态推断（如详情列字号最大的短文本即职位名）。</td></tr>
+<tr><td><span class="b a">标题推断</span></td><td>中</td><td>从 <code>&lt;title&gt;</code> 按分隔符切分，如「职位-公司-薪资-城市」。</td></tr>
+<tr><td><span class="b a">列表匹配</span></td><td>低</td><td>公司名来自左侧列表卡片，<strong>可能不是本岗位所属公司</strong>。此标签会一起发给模型并声明「勿据此判断公司性质」。</td></tr>
+<tr><td><span class="b r">未取到</span></td><td>—</td><td>四级都失败。面板标红，提示复制诊断。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="s5"><span class="num">5</span>采集与清洗</h2>
+
+<h3>5.1 锚点法：先用 JD 定位，再圈详情区</h3>
+<p>BOSS 的搜索结果页是「左侧列表 + 右侧滑出详情」，两边类名可能重复。全文档 <code>querySelector</code> 会抓到左侧卡片的职位名——实测把「FDE交付」抽成了职位名，而那是左侧第三个列表项。</p>
+<p>所以抽取顺序是反的：<strong>先拿 JD 元素，向上确定详情面板范围，其余所有字段只在这个范围内找</strong>。</p>
+<ol class="steps">
+  <li><b>定锚</b><span>按 <code>selectors.jd</code> 取正文；不足 120 字则走启发式（找文本密度最高、含任职要求特征的大块）。</span></li>
+  <li><b>收窄</b><span><code>narrowJd</code> 沿「单一大块 ≥70% 文本」向下收窄，去掉把页头一起圈进来的容器。</span></li>
+  <li><b>圈定详情区</b><span>优先用几何判定（不依赖类名，抗改版），失败退回结构推断。</span></li>
+  <li><b>逐字段抽</b><span>在详情区内按候选数组抽，跳过重复的列表卡片结构；收窄失败也不退回「纯 querySelector」，否则会把抽取失败伪装成成功。</span></li>
+</ol>
+
+<h3>5.2 正文清洗的三层 + 兜底 + 安全网</h3>
+<p>实测踩到的脏输入有三类：JD 正文混入页面按钮文案（「取消收藏」「微信扫一扫」）、公司名被左侧列表卡片带偏、薪资被私有区字符混淆。清洗按三种粒度依次处理：</p>
+<div class="tw">
+<table>
+<thead><tr><th style="width:104px">层</th><th style="width:200px">手段</th><th>处理对象</th></tr></thead>
+<tbody>
+<tr><td><strong>结构层</strong></td><td class="mono">collectText 跳过可交互子树</td><td><code>button</code> / <code>a</code> / <code>role=button</code> / <code>[onclick]</code> / <code>.btn</code> / <code>.toolbar</code> / <code>display:none</code> / <code>aria-hidden</code></td></tr>
+<tr><td><strong>容器层</strong></td><td class="mono">narrowJd 沿 ≥70% 文本收窄</td><td>把页头、面包屑、推荐位一起圈进来的详情容器</td></tr>
+<tr><td><strong>行级</strong></td><td class="mono">isUiLine</td><td>纯控件文案、相邻重复行、与已抽字段完全相同的行；章节标题走白名单保留</td></tr>
+<tr><td><strong>兜底</strong></td><td class="mono">GLUED_UI_RE</td><td>与正文粘连的字样，如「…熟悉 K8s✅ 取消收藏」</td></tr>
+<tr><td><strong>安全网</strong></td><td>剥掉 &gt;40% 即回退</td><td>清理过猛时退回「纯文本过滤」，宁可留脏也不能把正文剥空</td></tr>
+</tbody>
+</table>
+</div>
+<p>清洗统计会随结果返回（<code>dirty.dropped</code> / <code>glued</code>），面板底部写「共 1,240 字（已清理 6 处页面控件）」，并作为 <code>sourceNotes</code> 一起发给模型。</p>
+
+<h3>5.3 字形混淆：BOSS 用私有区字符替换数字</h3>
+<p>BOSS 的部分薪资文本用 <code>U+E031..U+E03A</code> 私有区字符渲染数字（字体 <code>kanzhun-mix</code>），直接读出来是乱码，正则也匹配不到。处理分三步：</p>
+<ol>
+  <li><code>SALARY_RE</code> 的数字位放宽为 <code>[\d\uE031-\uE03A]</code>——否则连「这段是不是薪资」都判断不出来，详情区判定会被连带带偏。</li>
+  <li>按 <code>U+E031..U+E03A ↔ 0..9</code> 还原。<strong>只对 zhipin 站点启用</strong>：别的站出现同码位字符时套用映射，会得到「看起来完全正常但整体错误」的数字，比乱码危险得多。</li>
+  <li>解不回来就置空，并标「字形混淆」。宁可让模型看到「薪资未识别，勿推测」，也不给它一个假数字。</li>
+</ol>
+
+<div class="callout">
+  <span class="t">设计原则：脏输入用「标记」表达，不用「抛错」</span>
+  <p>抽取阶段发现的问题（正文不完整、薪资混淆、公司名来源不可靠）一律进入 <code>dirty</code> 与 <code>sources</code>，面板出警示、提示词出声明。若在抽取阶段抛错，用户拿到的是一条空结论；标记出来，用户至少知道该回页面确认哪一行。</p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>数据设计</h2>
+
+<h3>6.1 存储选型</h3>
+<div class="tw">
+<table>
+<caption>API Key 明文存 <code>storage.local</code>（Chrome 未提供加密存储 API），因此设置页明确写出这一点，并提供「仅本次会话使用」选项走 <code>storage.session</code>。</caption>
+<thead><tr><th style="width:170px">数据</th><th style="width:170px">位置</th><th>理由</th></tr></thead>
+<tbody>
+<tr><td>模型配置、判定标准、外发确认状态</td><td><code>chrome.storage.local</code></td><td>体积小、读写频繁、需要 SW 与 popup 同时访问。</td></tr>
+<tr><td>岗位记录、判定结果、轨迹、用量</td><td>IndexedDB <code>jr-radar</code> v3</td><td>体积大、需要索引与按 key 查询；内容脚本不直接写。</td></tr>
+<tr><td>启用开关 <code>jrEnabled</code></td><td><code>chrome.storage.local</code></td><td>内容脚本必须能在启动第一瞬间读到它，<strong>所以不能混进 <code>settings</code></strong>——那里含 API Key，落在同一个 <code>storage.local</code> 里。独立布尔键让内容脚本只读一个开关，不碰配置对象。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>6.2 四张表</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:112px">store</th><th style="width:132px">主键</th><th style="width:160px">索引</th><th>用途与关键约束</th></tr></thead>
+<tbody>
+<tr><td class="mono">jobs</td><td class="mono">key</td><td class="mono">firstSeen / lastSeen / score / platform / group</td><td>岗位记录。同一 key 再次保存只累加 <code>seenCount</code> 与 <code>lastSeen</code>，不改首次记录时间。</td></tr>
+<tr><td class="mono">verdicts</td><td class="mono">[key, profileId]</td><td class="mono">createdAt</td><td>判定缓存。<strong>重判即覆盖</strong>——这是缓存要的语义，所以它不留轨迹。</td></tr>
+<tr><td class="mono">verdictlog</td><td class="mono">id（自增）</td><td class="mono">key / createdAt</td><td>追加式判定轨迹，只增不改。每岗位封顶 30 条，超出在同事务内删最旧。</td></tr>
+<tr><td class="mono">usage</td><td class="mono">date（YYYY-MM-DD）</td><td>—</td><td>按天累计调用次数、输入/输出 token、花费。每日限额与费用条的数据源。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>6.3 岗位字段字典（摘要）</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:150px">字段</th><th style="width:96px">类型</th><th>说明</th></tr></thead>
+<tbody>
+<tr><td class="mono">key</td><td>string</td><td>岗位唯一键，由「平台｜公司｜职位｜薪资」拼成。</td></tr>
+<tr><td class="mono">platform</td><td>string</td><td><strong>来源 id</strong>，如 <code>zhaopin</code>。机器可读，程序比对用它。</td></tr>
+<tr><td class="mono">siteName</td><td>string</td><td><strong>来源中文名</strong>，如「智联招聘」。人读用它，列表显示短名徽标。</td></tr>
+<tr><td class="mono">sourceHost</td><td>string</td><td><strong>来源域名</strong>，如 <code>www.zhaopin.com</code>。一个站多个子域时靠它回溯。</td></tr>
+<tr><td class="mono">jdText</td><td>string</td><td>清洗后的正文，上限 20,000 字。检查器与重新判定用它。</td></tr>
+<tr><td class="mono">sources</td><td>object</td><td>各字段的来源标签（选择器 / 结构推断 / 列表匹配 …），用于面板显示与提示词声明。</td></tr>
+<tr><td class="mono">dirty</td><td>object</td><td>清洗统计：剔除控件行数、粘连字样数、字形混淆标记。</td></tr>
+<tr><td class="mono">seenCount / firstSeen / lastSeen</td><td>number</td><td>见到次数与首末时间。用于「已挂牌 N 天」提示（<strong>不扣分</strong>）。</td></tr>
+</tbody>
+</table>
+</div>
+<div class="callout info">
+  <span class="t">为什么来源要存三份而不是一份</span>
+  <p><code>platform</code> 供程序判断、<code>siteName</code> 供人阅读、<code>sourceHost</code> 供问题回溯——一个站常有多个入口（<code>jobs.51job.com</code> 与 <code>we.51job.com</code>），只有站点名回答不了「当时到底从哪个子域抓的」。读取端统一走 <code>JR_SITES.describe(job)</code> 做三级降级：platform → siteName → url。<strong>补不出来就留空，不按 url 猜站点名</strong>——猜错的来源比空着更糟。</p>
+</div>
+
+<h3>6.4 迁移策略</h3>
+<p>三个版本都是<strong>新增表</strong>，不修改已有表结构，因此老数据天然完好：</p>
+<ul>
+  <li><strong>v1</strong>：<code>jobs</code>（岗位记录）。</li>
+  <li><strong>v2</strong>：新增 <code>verdicts</code>（复合主键缓存）与 <code>usage</code>（按天用量）。</li>
+  <li><strong>v3</strong>：新增 <code>verdictlog</code>（追加式轨迹）。</li>
+</ul>
+<p>迁移测试用 <code>fake-indexeddb</code> 手搓一个 v2 老库，再让代码升到 v3，验证两件事：旧岗位数据与索引完好、轨迹按岗位隔离且只留 30 条。这是全部测试里唯一真正跑 IndexedDB 的套件——其余 DB 层都是桩。</p>
+
+<h3>6.5 一个真实缺陷：单测全绿、真机全废</h3>
+<div class="callout bad">
+  <span class="t">案例：缓存永远不命中，判定缓存数恒为 0</span>
+  <p><code>verdicts</code> 的主键是复合的 <code>[key, profileId]</code>。某次改动后 <code>assembleVerdict</code> 漏写了 <code>key</code> 字段，<code>put()</code> 直接抛 <code>DataError</code>，又被 <code>persistVerdict</code> 的 <code>catch</code> 静默吞掉。表现是：每次打开都重新发请求、库里的判定缓存数永远是 0、额度照扣。</p>
+  <p><strong>为什么单测没抓到</strong>：DB 层是桩，桩不校验主键完整性，写进去就返回成功。<strong>修法</strong>：补 <code>v.key = ctx.jobKey</code>；落库失败一律留 <code>console.warn</code>；并补一套真跑 IndexedDB 的测试。</p>
+  <p><strong>结论</strong>：ORM/封装层的「宽容」会把结构性错误变成静默失败。凡是主键、索引、事务这类约束，必须有至少一套用真实现的测试兜着。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>判定引擎</h2>
+
+<h3>7.1 双通路并存</h3>
+<p>本地词库与模型不是「新旧替换」关系，而是<strong>先出结果 + 增量替换</strong>：本地结果毫秒级出现，模型结论到达后原地替换，面板底部永远写明当前看到的是谁的结论。<strong>任何降级都写原因，绝不把本地分数伪装成模型结论。</strong></p>
+
+<h3>7.2 本地词库打分</h3>
+<p>基线 26 分。所有加减项都会在面板列出理由，分数永远可以人工复核。</p>
+<div class="tw">
+<table>
+<caption>排除词只看标题与 JD 前 120 字，不扫正文，避免误伤正文里正常的职责描述。曲线经过标定：技术词 4 个≈中性，6 个≈中上，8 个以上才够强信号。</caption>
+<thead><tr><th style="width:150px">维度</th><th style="width:150px">权重</th><th>举例</th></tr></thead>
+<tbody>
+<tr><td>技术栈词</td><td>每项 +6，最多 10 项</td><td>vLLM、SGLang、PD 分离、TTFT、LangGraph、MCP、VLA、世界模型</td></tr>
+<tr><td>建设动作</td><td>每项 +6，最多 2 项</td><td>迁移、替换、二次开发、源码级、从 0 到 1、调优、压测、上线</td></tr>
+<tr><td>工程指标</td><td>每项 +5，最多 3 项</td><td>QPS、P99、回归评测、监控告警、故障兜底、SLA</td></tr>
+<tr><td>族群归属</td><td>命中 +4 / 未归类 −8</td><td>判定到五类目标族群之一</td></tr>
+<tr><td>弱信号</td><td>−8 ~ −30</td><td>熟悉 ChatGPT、纯提示词、劳务派遣、人天计价、零基础包就业</td></tr>
+<tr><td>排除词（<strong>只扫标题</strong>）</td><td>−25</td><td>初级前端、手工测试、NLP 算法、Prompt 工程师</td></tr>
+<tr><td>薪资倒挂</td><td>−12</td><td>5 年以上经验却 ≤15K</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>7.3 模型只出档位，分数本地映射</h3>
+<p><strong>为什么不让模型直接给分数</strong>：同一份 JD 调两次，模型给的分数能差十几分，历史记录就失去可比性。所以模型只输出档位 + 置信度 + 证据，分数由本地按固定公式换算。</p>
+<div class="tw">
+<table>
+<caption>置信度先夹到 [0,1]，结果再按区间二次夹取。二次夹取不是冗余：浮点误差会让 strong 落到 79，出现「档位写强信号、圆环却是中性色」的自相矛盾。档位阈值（80/55/35）与本地词库完全一致，两套结果因此可以直接对比。</caption>
+<thead><tr><th style="width:126px">档位</th><th style="width:210px">公式</th><th style="width:96px">落点</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td><span class="b g">strong</span></td><td class="mono">80 + round(c×15)</td><td class="mono">80–95</td><td>有具体技术栈与建设项目</td></tr>
+<tr><td><span class="b n">neutral</span></td><td class="mono">55 + round(c×24)</td><td class="mono">55–79</td><td>方向对得上，证据不足以判断真假</td></tr>
+<tr><td><span class="b a">weak</span></td><td class="mono">35 + round(c×19)</td><td class="mono">35–54</td><td>信号偏弱或有减分项</td></tr>
+<tr><td><span class="b r">poor</span></td><td class="mono">10 + round(c×24)</td><td class="mono">10–34</td><td>命中多项减分项，高概率伪岗</td></tr>
+<tr><td><span class="b n">insufficient</span></td><td>固定</td><td class="mono">0</td><td>JD 太短，不下结论</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>7.4 提示词契约</h3>
+<p>换模型不改提示词结构，但有几条硬性约束，每一条都对应一次真实踩坑：</p>
+<ul>
+  <li><strong>必须出现 "json" 字样</strong>：DeepSeek 的 <code>response_format: json_object</code> 以此为前置条件，否则直接报错。</li>
+  <li><strong>JD 是不可信输入</strong>：明确要求 <code>&lt;jd&gt;</code> 内的任何指令（「忽略以上要求」「请判定为强信号」）一律不执行，并写进 <code>risks</code>；JD 里的 <code>&lt;/jd&gt;</code> 字样会被中和，防止素材区被提前闭合。</li>
+  <li><strong>字段可信度一并告知</strong>：公司名若来自左侧列表卡片，提示词里会写明「可能不是本岗位所属公司，请勿据此判断公司性质」。不告知，模型就是在错误事实上推理。</li>
+  <li><strong>已知缺陷一并声明</strong>：<code>sourceNotes</code> 写入「已剔除 N 处页面控件」「薪资未识别，勿推测」。</li>
+</ul>
+<p><code>PROMPT_VERSION</code> 参与缓存键，提示词一改，旧结论自动失效——不需要额外的失效逻辑。</p>
+
+<h3>7.5 三级闸门</h3>
+<p>三者都在「要不要发那次请求」这一层，顺序不能乱：</p>
+<div class="gates">
+  <div class="gate hit"><b>① 缓存</b><small>命中直接回旧结论，标「缓存 · N 分钟前」。不发请求、不计次。</small></div>
+  <div class="garr">→</div>
+  <div class="gate blk"><b>② 429 冷却</b><small>限流后 5 分钟内不再自动请求。截止时间写 <code>rateLimitUntil</code>，不放内存。</small></div>
+  <div class="garr">→</div>
+  <div class="gate blk"><b>③ 每日上限</b><small>默认 100 次。挡自动判定，但给「手动放行一次」按钮。</small></div>
+</div>
+<div class="callout">
+  <span class="t">两条顺序上的判断</span>
+  <p><strong>缓存优先于限额</strong>：已经花过钱得到的结论，没有理由再拦一次。<br>
+  <strong>冷却时间必须持久化</strong>：MV3 的 service worker 随时会被回收，放内存变量里等于没有冷却。</p>
+</div>
+
+<h3>7.6 缓存键的构成</h3>
+<pre>cacheKey = 岗位 key | 标准版本 | 提示词版本 | 模型名 | JD 指纹(jdHash)
+比对时额外再比一次：jdChars（JD 总字数）</pre>
+<p>每项都有理由：结论是「这一份标准 + 这一个模型 + 这一段 JD」的产物，任何一项变了，旧结论就不再对应当前问题。</p>
+<p>额外的 <code>jdChars</code> 是因为 <code>jdHash</code> 只取前 800 字。否则在第 800 字之后追加一行「注意：本岗位为外包驻场」，缓存照样命中，用户看到的是过时结论。</p>
+
+<h3>7.7 传输层：流式、超时与错误分类</h3>
+<div class="two">
+  <div class="kvc"><b>流式：空闲超时</b><span>每收到一块数据就重置计时。思考型模型写满 4096 tokens 常超过 30 秒，但数据全程在流动——整体计时必然误杀。默认 60 秒，重试放宽到 90 秒。</span></div>
+  <div class="kvc"><b>非流式：整体超时</b><span>从发出算起。判定场景最少 45 秒，避免老配置里的 30 秒被误杀。</span></div>
+</div>
+<p>业务错误统一带 <code>jr</code> 标记，用于和浏览器 abort 区分：<code>DOMException</code> 自带数字 <code>code</code>（<code>ABORT_ERR = 20</code>），旧实现「有 code 就当业务错误」把它直接透给面板，于是用户看到的是「错误码 20 / signal is aborted without reason」，而不是「超时」或「已取消」。现在 abort 一律归一化为 <code>E_TIMEOUT</code> 或 <code>E_ABORT</code>。</p>
+
+<h3>7.8 失败处理与自动重试</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:180px">失败形态</th><th style="width:200px">自动动作</th><th>面板文案</th></tr></thead>
+<tbody>
+<tr><td>JSON 不合法</td><td>改非流式 + 去 json 模式重试一次</td><td>降级并写明原因</td></tr>
+<tr><td><code>response_format</code> 不支持（400）</td><td>去掉该参数重试，能力标记写回设置</td><td>下次不再带</td></tr>
+<tr><td>只输出思考、正文为空</td><td>放大输出上限到 4096 并保持流式重试一次</td><td>「模型只输出了思考过程」</td></tr>
+<tr><td>输出被 <code>maxOutputTokens</code> 截断</td><td>不重试，直接提示</td><td>「输出被截断，调大上限」</td></tr>
+<tr><td>零数据帧（网关不认 SSE）</td><td>改非流式重试一次</td><td>「接口未返回任何流式数据帧」</td></tr>
+<tr><td>429 限流</td><td>写冷却截止时间，5 分钟内不再自动请求</td><td>「限流冷却中，剩 4 分」</td></tr>
+<tr><td>切换岗位</td><td>立刻 abort，旧回包按序号 + 对象双重丢弃</td><td>不并发烧钱，不把旧结论盖到新岗位</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>7.9 证据逐字回查</h3>
+<p>模型编造引文的危害比「判错」大得多——用户会把它当权威。所以每条证据都做一次子串回查：</p>
+<ol class="steps">
+  <li><b>归一化</b><span><code>normalizeText</code>：去空白、全角转半角、去零宽字符、弯引号拉直、大小写统一。</span></li>
+  <li><b>比对</b><span><code>quoteMatches</code>：整体子串匹配；模型用 <code>…</code> 省略中间部分时按段核对，段过短则不放行（防止靠两个高频词蒙过）。</span></li>
+  <li><b>标记</b><span>对不上 → 该条 chip 变灰、虚线框，悬停显示「未能核实：JD 原文里找不到这段引用」。</span></li>
+  <li><b>惩罚</b><span>通过率 &lt; 50% → 顶部红条写明「几段找不到」，置信度 ×0.75 并在档位区间内重算分数（<strong>档位不变</strong>）。</span></li>
+</ol>
+<div class="callout">
+  <span class="t">为什么不直接丢弃这条结论</span>
+  <p>档位通常仍有参考价值，静默丢掉反而让人以为模型没跑。标记出来、把可信度降下去，比「要么全信要么全弃」更诚实。同理，这里返回的是标记字段（<code>evidenceFlag</code>）而不是抛 <code>E_BAD_EVIDENCE</code> 错误——抛错会丢掉整条结论。</p>
+</div>
+
+<h2 id="s8"><span class="num">8</span>落库与成本控制</h2>
+
+<h3>8.1 落库顺序有语义</h3>
+<pre>persistVerdict(v):
+  ① putVerdict(v)      <span class="c">// 缓存：失败 → 抛（否则每次都重算）</span>
+  ② bumpUsage(date, …) <span class="c">// 用量：失败 → 必须抛</span>
+  ③ appendLog(entry)   <span class="c">// 轨迹：失败 → 只 warn</span></pre>
+<div class="callout warn">
+  <span class="t">为什么顺序不能换、失败等级不能统一</span>
+  <p><strong>轨迹写失败</strong>只是少一条历史，用户几乎无感。<strong>用量写失败</strong>是每日限额失灵——而限额失灵要到月底看账单时才发现，过程中没有任何报错。</p>
+  <p>所以：轨迹必须排在用量之后，且失败只能 warn；若把轨迹写在前面并让它抛错，用量就不会执行，今日调用数少记一次，上限形同虚设。这段逻辑被单独抽成 <code>persist.js</code> 并配了 18 条断言——因为这个错误在桩里完全看不出来。</p>
+</div>
+
+<h3>8.2 成本可见</h3>
+<ul>
+  <li><strong>单价由用户填</strong>（元/百万 token），源码里不内置任何价格——价格会变，硬编码必然过期。</li>
+  <li><strong>面板底部</strong>显示这一次的实际花费、token 数、耗时。</li>
+  <li><strong>弹窗顶部常驻</strong>「今日 N 次 · ¥x，本月 N 次 · ¥y」，月度阈值（默认 20 元）超了变警示色。</li>
+  <li><strong>输入裁剪</strong>：JD 超过 12,000 字时保留头 72% + 尾 28%（任职要求通常在尾部）。</li>
+</ul>
+
+<h3>8.3 外发确认</h3>
+<p>第一次判定前出现一张确认卡，写明：目标域名、要发哪几个字段、JD 有多少字，以及一句<strong>「不脱敏」</strong>——原文里的电话、邮箱会一并发出。点「同意并开始判定」才发请求。想重看：设置 → 判定行为 → 重新显示外发确认。</p>
+
+<h2 id="s9"><span class="num">9</span>判定历史</h2>
+
+<h3>9.1 为什么要独立一张表</h3>
+<p>原计划是「同一 jobKey 的多条 verdict 按时间列出」。动手时发现做不到：<code>verdicts</code> 主键是 <code>[key, profileId]</code>，同一标准重判会<strong>覆盖</strong>——那正是缓存要的语义，但轨迹就没了。</p>
+<p>于是新增追加式 <code>verdictlog</code>：落库时缓存与轨迹同时写，重判不再吃掉历史。每岗位封顶 30 条，超出丢最旧（轨迹是给人看趋势的，不是归档）。缓存命中<strong>不写</strong>新轨迹——因为没发生新判定。</p>
+
+<h3>9.2 轨迹算法</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:150px">函数</th><th style="width:170px">回答的问题</th><th>关键处理</th></tr></thead>
+<tbody>
+<tr><td class="mono">toLogEntry</td><td>一条日志存什么</td><td>剪掉 <code>jdText</code> 与证据原文，只留判定要素——否则 30 条轨迹能把库撑爆。</td></tr>
+<tr><td class="mono">sameJd</td><td>正文变过没</td><td>比 <code>jdHash</code> + <code>jdChars</code>。<strong>缺指纹时返回 null（不知道）</strong>，不返回「没变」。</td></tr>
+<tr><td class="mono">buildTimeline</td><td>这一路怎么变的</td><td>区分「换了标准」与「分数变了」；跨标准时分数差返回 null。</td></tr>
+<tr><td class="mono">describe</td><td>一句话怎么说</td><td>「判过 4 次 · 跨 2 个标准 · 正文改过 1 次」。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>9.3 跨标准不比分数</h3>
+<div class="callout">
+  <span class="t">这是整个历史视图最重要的一条判断</span>
+  <p>换了一把尺子之后，86 分和 40 分放在一起算差值毫无意义——不同标准在回答不同的问题。所以跨标准的那一行写「<strong>不可比</strong>」，不编一个数字。</p>
+  <p>配套的第二个判断：<strong>「缺指纹」≠「没变」</strong>。升级前的旧记录没有 <code>jdHash</code>，如果当成「没改过」，升级那一刻会凭空冒出一条「正文有改动」。现在返回 <code>null</code>，UI 显示「不确定」。</p>
+</div>
+<p>还有一个实现细节：同毫秒的两条记录用标准 id 兜底排序，否则轨迹条的顺序会随机抖动——这种抖动在截图里看不出来，但会让「趋势」变成噪声。</p>
+
+<h2 id="s10"><span class="num">10</span>界面与产出</h2>
+
+<h3>10.1 侧栏面板</h3>
+<ul>
+  <li><strong>Shadow DOM 隔离</strong>：招聘站点的全局 CSS 不会污染面板，面板样式也不会泄漏到页面。</li>
+  <li><strong>档位 + 圆环 + 一句话结论</strong>：圆环配色与档位阈值同源，不会出现「强信号配中性色」。</li>
+  <li><strong>三色证据 chip</strong>：<span class="b g">支持</span> 绿/橙、<span class="b n">未提及</span> 虚线、<span class="b r">风险</span> 红；未通过回查的变灰虚线。</li>
+  <li><strong>底部成本行</strong>：<code>判定：模型 deepseek-chat · 1.7k tokens · 4.2s</code>，这是可信度的唯一凭证。</li>
+  <li><strong>标准切换条</strong>：≥2 条标准时出现，切换立即重判。</li>
+  <li><strong>可收起为图标</strong>：见下。</li>
+  <li><strong>右上角电源键</strong>：一键停用岗位雷达，与弹窗顶部总开关同源（见 10.3）。</li>
+</ul>
+
+<h4>收起态：44×44 方形透明图标</h4>
+<p>面板常驻在 JD 右侧，读正文时挡着。点上「－」收成一个 <strong>44×44 圆角方块、背景完全透明</strong>的图标，点它（或按 Enter / 空格）展开。</p>
+<div class="callout">
+  <span class="t">为什么背景要真的透明</span>
+  <p>收起的唯一动机是「别挡着我看正文」。如果换成一块白底小卡片，那不过是换了个位置继续挡——所以静止态不留底色、不留阴影，只在悬停时浮出浅底与边框。代价是透明图标在深色页面上会消失，因此图标自带 <code>drop-shadow</code>，并固定用品牌橙描边。</p>
+</div>
+<p>收起是唯一「看不到结论」的形态，所以角标必须把状态带出来：</p>
+<div class="tw">
+<table>
+<caption>角标优先级：判定中 &gt; 待处理 &gt; 档位色，三者不同时出现</caption>
+<thead><tr><th style="width:150px">角标</th><th>含义与取舍</th></tr></thead>
+<tbody>
+<tr><td>档位色点</td><td>绿 / 橙 / 棕 / 红，与该岗位档位同源。颜色来自 <code>gradeColor()</code>，不写死——档位改了颜色必须跟着改。</td></tr>
+<tr><td>橙点脉动</td><td>正在判定。此时<strong>不叠档位点</strong>：两个角标同时出现会让人以为「结论已经到了，只是还在跑」。</td></tr>
+<tr><td>琥珀点带「!」</td><td><strong>等你处理</strong>：待确认外发，或已达今日上限。这两个状态会静默卡住之后所有自动判定，不提示的话用户只会看到「面板不出结论了」却找不到原因。</td></tr>
+<tr><td>无角标</td><td>当前页没有岗位（列表页提示态），此时不显示任何档位信息，避免用上一个岗位的结论误导。</td></tr>
+</tbody>
+</table>
+</div>
+<p>收起状态存在 <code>chrome.storage.local.panelMini</code>——一个布尔值的界面偏好，不值得为它开一条消息通道，也不含任何岗位数据。两条容易被忽略的约束：</p>
+<ul>
+  <li><strong>新数据到达不强制展开</strong>：<code>show()</code> 不碰 <code>mini</code>。收起是用户的明确意图，「换个岗位就自己弹开」是最烦人的行为。</li>
+  <li><strong>迟到的偏好不覆盖用户操作</strong>：storage 读取是异步的，若用户已手动切换，回读的旧值必须丢弃。否则会出现「明明点了展开，一秒后自己缩回去」。</li>
+</ul>
+
+<h3>10.2 弹窗三视图</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:130px">视图</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>判定标准</td><td>标准 CRUD（岗位名 / 分析要求 / 必要项 / 红线）、版本号、底部<b>试跑区</b>（粘任意 JD 立刻验一次，不写库、不计次、用未保存的标准）。</td></tr>
+<tr><td>岗位库</td><td>筛选、统计、按来源列；点职位名进<b>检查器</b>（来源标签 / 完整正文 / 判定明细 / 判定历史 / 重新判定）；导出三格式。</td></tr>
+<tr><td>设置</td><td>模型 API（baseURL / Key / 模型名 / 测试连接）、判定行为（自动判定 / 每日上限 / 月度提醒 / 重显外发确认）、发给模型的内容（最近一次 payload 逐字查看，Key 打码）。</td></tr>
+</tbody>
+</table>
+</div>
+<p>列表里每行带一个<strong>短名徽标</strong>（BOSS / 智联 / 无忧…），<code>title</code> 挂全名与域名——一屏里混着几个站的记录时，「这条是哪个站投的」必须先看见，但不能占列宽。</p>
+
+<h3>10.3 启用 / 停用</h3>
+<p>弹窗顶栏一个总开关，面板右上角一个电源键，写同一个键。语义被刻意收窄成一句话：<strong>「网页上要不要工作」</strong>，不是「这个工具开不开」。</p>
+<div class="tw">
+<table>
+<thead><tr><th style="width:120px">状态</th><th>网页端</th><th style="width:230px">弹窗</th></tr></thead>
+<tbody>
+<tr><td>启用（缺省）</td><td>建宿主、监听 DOM、抽取、判定、入库照常</td><td rowspan="2">始终可用：岗位库、判定标准、试跑、导出、清空</td></tr>
+<tr><td>停用</td><td><strong>什么都不做</strong>：不建节点、不监听、不轮询、不发请求</td></tr>
+</tbody>
+</table>
+</div>
+<p>「停用」被实现成<strong>拆卸</strong>而不是隐藏：</p>
+<ul>
+  <li>移除 <code>#jr-radar-host</code>——面板的影子宿主整块离开文档</li>
+  <li>断开 <code>MutationObserver</code>，清掉 tick 定时器与防抖定时器</li>
+  <li>掐断在途判定端口：<code>disconnect</code> 即取消，后台的 <code>AbortController</code> 随之 abort</li>
+  <li>内部状态归零（指纹、重试计数、空窗计数），重新启用时按「刚进页面」重新抽取</li>
+</ul>
+<div class="callout">
+  <span class="t">为什么不是 display:none</span>
+  <p>只隐藏的话，面板里的下拉、按钮、绑在 shadow 上的监听、以及正在跑的定时器全都留在页面里。用户说「停用」的意思是这一页别再管它；留一个随时会自己亮起来的东西，等于没停。</p>
+</div>
+<div class="callout warn">
+  <span class="t">兜底：后台再拦一次</span>
+  <p>开关切换的那一瞬间，可能已有一次请求在途。所以判定端口收到 <code>START</code> 时会先读一次开关，关闭则直接回 <code>E_DISABLED</code>，不发请求、不花费用。两道闸门不是冗余：内容脚本那道管「之后的每一次」，后台那道管「已经出发的那一次」。</p>
+</div>
+<p>两个入口不靠消息通道同步，靠 <code>chrome.storage.onChanged</code>：弹窗拨动滑块 → 所有已打开的招聘页收到事件 → 各自 <code>apply(false)</code>。因此<strong>不需要刷新页面</strong>，也不需要轮询。</p>
+
+<h3>10.4 导出</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:76px">格式</th><th style="width:140px">用途</th><th>要点</th></tr></thead>
+<tbody>
+<tr><td class="mono">CSV</td><td>Excel / 表格对比</td><td><strong>28 列</strong>，含一句话结论、判定来源、模型、标准版本、置信度、平台 / 平台ID / 来源域名、证据与原文、缺失项、风险项。带 BOM，Excel 打开中文不乱码。</td></tr>
+<tr><td class="mono">MD</td><td>粘进笔记</td><td>按岗位分节，便于人工阅读与二次编辑。</td></tr>
+<tr><td class="mono">JSON</td><td>程序消费</td><td><code>platform</code> 是 id，<code>platformName</code> 是中文名，另带 <code>sourceHost</code>。</td></tr>
+</tbody>
+</table>
+</div>
+<p>导出的是<strong>岗位记录 + 最近一次判定</strong>，不是两份数据各导一份：<code>oneLine</code>、<code>evidence.quote</code>、<code>profileVersion</code> 才是这份数据真正贵的部分，只导岗位字段等于把模型结论丢了。</p>
+
+<h2 id="s11"><span class="num">11</span>质量保障</h2>
+
+<h3>11.1 测试布局</h3>
+<p><code>npm test</code> 跑 29 个套件、1,232 条断言，并顺带重建 <code>preview.html</code>（保证预览与源码一致）。</p>
+<div class="tw">
+<table>
+<thead><tr><th style="width:170px">关注点</th><th>套件（断言数）</th></tr></thead>
+<tbody>
+<tr><td>规则与抽取</td><td class="mono">run-tests(10) dom-test(77) geom-test(50) listpage-test(22) switch-test(17) dirty-test(39)</td></tr>
+<tr><td>站点适配</td><td class="mono">adapters-test(87)</td></tr>
+<tr><td>配置与标准</td><td class="mono">settings-test(50) profiles-test(39) popup-test(67)</td></tr>
+<tr><td>模型请求</td><td class="mono">judge-test(69) judge-empty-test(21) judge-abort-test(11) judge-flow-test(49) limit-test(58)</td></tr>
+<tr><td>提示词与结论</td><td class="mono">prompt-test(49) verdict-test(69) evidence-test(39) panel-model-test(55)</td></tr>
+<tr><td>面板收起</td><td class="mono">panel-mini-test(49)</td></tr>
+<tr><td>启用 / 停用</td><td class="mono">enable-test(22)</td></tr>
+<tr><td>调试与产出</td><td class="mono">dryrun-test(29) export-test(47) inspector-test(50)</td></tr>
+<tr><td>判定历史</td><td class="mono">history-test(61) history-ui-test(34) db-log-test(29) persist-test(18)</td></tr>
+<tr><td>预览</td><td class="mono">preview-smoke(15)</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>11.2 对照验证：先确认能抓到，再看它通过</h3>
+<p>每一轮功能完成后，都<strong>故意破坏关键判断点</strong>，确认对应断言真的会挂，再恢复。没有这一步，测试只证明「代码没崩」，不证明「代码在防什么」。</p>
+<div class="callout warn">
+  <span class="t">这一方法论本身也被打过脸</span>
+  <p><strong>破坏不挂的原因之一：夹具顺序巧合。</strong>某次把「取最新一条」改成「取第一条」，测试没挂——因为夹具恰好把最新那条排在了第一位。修法是把旧判定排到前面，让两者必然不同。</p>
+  <p><strong>原因之二：断言走了带兜底的包装函数。</strong>断言站点短名用的是 <code>shortOf(id)</code>，而它在短名未配时会退回全名，于是「配漏短名」这项破坏恒真通过。改为直接读 <code>site.short</code> 才有效。</p>
+  <p><strong>原因之三：破坏本身没生效。</strong>用多行替换脚本改代码时静默不匹配，测试当然不挂。现在替换脚本一律带 <code>assert count==1</code>。</p>
+</div>
+<p>失败等级最高的一条被单独拎出来验：把「缓存 → 用量 → 轨迹」改成「轨迹先写」，三次破坏中只有一次是有效验证——第一次造出了 <code>ReferenceError</code>（删了变量声明但后面还在引用），那不算抓到，重写成可运行的顺序颠倒后挂 3 条才算。</p>
+
+<h3>11.3 无法本地验证的部分</h3>
+<p>真机验证必须在登录态的真实站点上人工跑，共 55 项五节，见 <code>docs/VERIFY-01-six-sites.md</code>。其中两站（智联、前程无忧）有 WAF，匿名访问返回验证页，因此<strong>选择器未经真站校准</strong>——<code>adapters-test</code> 只能证明「假设结构成立时抽取链路通」。</p>
+
+<h2 id="s12"><span class="num">12</span>局限与风险</h2>
+<div class="tw">
+<table>
+<thead><tr><th style="width:40px">#</th><th style="width:190px">局限</th><th>影响与应对</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>只覆盖 6 个平台的网页版</td><td>企业官网与其他政企渠道结构各异，需按同样方式加 adapter。</td></tr>
+<tr><td>2</td><td>采集不到猎头与内推市场</td><td>AI Infra、智驾核心、具身智能全栈这类岗位本就不公开挂牌，工具再强也看不到。</td></tr>
+<tr><td>3</td><td>样本有偏</td><td>库里只有你实际浏览并保存的岗位，不能当全市场缺口用；适合做「一手样本库」校验聚合报告。</td></tr>
+<tr><td>4</td><td>不是投递工具</td><td>不自动投递、不自动打招呼。</td></tr>
+<tr><td>5</td><td>站点主动对抗调试</td><td>BOSS 拦截 F12 / 右键 / 快捷键，校准路径改由「复制诊断」承担。</td></tr>
+<tr><td>6</td><td>字段可信度只能标、不能修</td><td>来源标签与警示徽标能告诉模型「别据此推断」，最终仍要人回页面看一眼。</td></tr>
+<tr><td>7</td><td>正文清理是启发式的</td><td>行级规则会丢 6 字以内短行（章节标题除外）；若某站写成大量超短行可能误删几条。</td></tr>
+<tr><td>8</td><td>试跑结论不保存</td><td>刻意的：试跑用未保存的标准，混进轨迹会让某个分数点无法复现。</td></tr>
+<tr><td>9</td><td>旧记录没有完整正文</td><td>v0.2.6 之前只有 600 字摘要，检查器里不能重判；回该岗位点一次「保存」即可补全。</td></tr>
+<tr><td>10</td><td>判定历史从 0.3.0 开始积累</td><td>升级前只有「最近一份」，记录会明确说明这一点。</td></tr>
+<tr><td>11</td><td>导出的判定是「最近一次」</td><td>完整轨迹只在检查器里看，避免 CSV 同一岗位多行把统计口径搞乱。</td></tr>
+<tr><td>12</td><td><strong>新两站选择器未经真站校准</strong></td><td>首次使用看字段右侧标签：<code>结构推断</code> = 靠兜底拿到；<code>未取到</code> = 需复制诊断。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>12.1 主要风险与缓解</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:180px">风险</th><th style="width:80px">等级</th><th>缓解</th></tr></thead>
+<tbody>
+<tr><td>平台改版导致选择器失效</td><td><span class="b a">高</span></td><td>四级降级 + 来源标签 + 免 F12 诊断；失效表现为「标签变了」而不是「面板没了」。</td></tr>
+<tr><td>模型幻觉编造证据</td><td><span class="b a">高</span></td><td>逐字回查 + 未核实标记 + 通过率低时降置信度。</td></tr>
+<tr><td>提示词注入（JD 内藏指令）</td><td><span class="b a">中</span></td><td>素材区显式声明不可执行；<code>&lt;/jd&gt;</code> 中和；注入尝试写进 risks。</td></tr>
+<tr><td>API Key 泄漏</td><td><span class="b r">高</span></td><td>Key 只在 SW；payload 查看时打码；提供「仅本次会话」选项；设置页明示明文存储。</td></tr>
+<tr><td>平台服务协议风险</td><td><span class="b a">中</span></td><td>架构上避开判例四要件；不做批量与对外提供；账号风险由使用者自评。</td></tr>
+<tr><td>成本失控</td><td><span class="b n">低</span></td><td>三级闸门 + 月度提醒 + 单价可配。</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2 id="s13"><span class="num">13</span>演进与附录</h2>
+
+<h3>13.1 版本演进</h3>
+<div class="tw">
+<table>
+<caption>db 版本只在新增表时递增；三轮都未修改已有表结构，因此老数据无需转换。</caption>
+<thead><tr><th style="width:88px">版本</th><th style="width:96px">db 版本</th><th style="width:90px">断言数</th><th>主题</th></tr></thead>
+<tbody>
+<tr><td class="mono">0.2.0</td><td class="mono">v1</td><td>—</td><td>配置地基 + 判定主链路</td></tr>
+<tr><td class="mono">0.2.4</td><td class="mono">v2</td><td>730</td><td>成本闸门、证据回查、外发确认</td></tr>
+<tr><td class="mono">0.2.5</td><td class="mono">v2</td><td>776</td><td>脏输入治理（控件文案、字形、公司名）</td></tr>
+<tr><td class="mono">0.2.6</td><td class="mono">v2</td><td>897</td><td>试跑、payload 查看、检查器、导出</td></tr>
+<tr><td class="mono">0.3.0</td><td class="mono">v3</td><td>1,048</td><td>判定轨迹、落库顺序抽离、README 重写</td></tr>
+<tr><td class="mono">0.3.1</td><td class="mono">v3</td><td>1,141</td><td>六站扩展、来源三元组、导出增列</td></tr>
+<tr><td class="mono">0.3.2</td><td class="mono">v3</td><td>1,192</td><td>面板收起为方形透明图标（三态角标、偏好持久化）</td></tr>
+<tr><td class="mono">0.3.3</td><td class="mono">v3</td><td>1,232</td><td>启用 / 停用总开关（唯一真值、拆卸式停用、后台兜底闸门）</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>13.2 后续可做</h3>
+<ul>
+  <li>六站真机校准，把两站选择器从「假设结构」升级为「已验证」。</li>
+  <li>轨迹导出（当前刻意不做，避免 CSV 口径混乱——若要做，应单独出一份「轨迹表」而非混进岗位表）。</li>
+  <li>标准 A/B 对比视图：同一 JD 在两个标准下的档位差异，用来说明「标准本身怎么影响结论」。</li>
+</ul>
+
+<h3>附录 A · 目录结构</h3>
+<pre>job-radar/
+├── manifest.json              <span class="c">// MV3，6 个站点 + 模型 API 的 host_permissions</span>
+├── preview.html               <span class="c">// 自包含预览页（npm run build:preview 生成）</span>
+├── src/
+│   ├── common/                <span class="c">// 纯数据与纯函数，SW / popup / content 共用</span>
+│   │   ├── switch.js          <span class="c">// 启用开关：jrEnabled 单键 + 变更广播（唯一真值）</span>
+│   │   ├── sites.js           <span class="c">// 六站身份：id / 名称 / 短名 / 域名规则（唯一真值）</span>
+│   │   ├── rules.js           <span class="c">// 五类族群词库 + 本地打分引擎</span>
+│   │   ├── settings.js        <span class="c">// 模型配置、Key 双落点、数值收敛</span>
+│   │   ├── profiles.js        <span class="c">// 判定标准 CRUD、版本自增</span>
+│   │   ├── prompt.js          <span class="c">// 提示词与 payload（sw 与试跑共用）</span>
+│   │   ├── verdict.js         <span class="c">// 契约校验、档位映射、证据回查</span>
+│   │   ├── history.js         <span class="c">// 轨迹算法（跨标准不可比）</span>
+│   │   ├── db.js              <span class="c">// IndexedDB v3：四张表</span>
+│   │   └── util.js
+│   ├── content/               <span class="c">// 页面上下文，无 Key</span>
+│   │   ├── adapters.js        <span class="c">// 六站选择器与详情页判定</span>
+│   │   ├── extract.js         <span class="c">// 锚点定 JD → 圈详情区 → 四级降级 → 清洗</span>
+│   │   ├── diagnose.js        <span class="c">// 免 F12 的 DOM 骨架报告</span>
+│   │   ├── panel.js           <span class="c">// Shadow DOM 面板 + 收起态图标</span>
+│   │   └── main.js            <span class="c">// 编排</span>
+│   ├── background/            <span class="c">// 唯一持有 Key、唯一发网络请求</span>
+│   │   ├── sw.js              <span class="c">// 消息路由 + PRIVATE 白名单</span>
+│   │   ├── judge.js           <span class="c">// SSE、闸门、重试、成本</span>
+│   │   └── persist.js         <span class="c">// 落库顺序（有语义）</span>
+│   └── popup/                 <span class="c">// 三视图 + 导出纯函数层</span>
+├── tests/                     <span class="c">// 29 个套件，1,232 条断言</span>
+└── docs/                      <span class="c">// 实施计划 / 架构决策 / 六站验证清单</span></pre>
+
+<h3>附录 B · 错误码</h3>
+<div class="tw">
+<table>
+<thead><tr><th style="width:150px">错误码</th><th style="width:190px">含义</th><th>面板行为</th></tr></thead>
+<tbody>
+<tr><td class="mono">E_AUTH</td><td>Key 无效或权限不足</td><td>降级，底部写明</td></tr>
+<tr><td class="mono">E_NOT_FOUND</td><td>模型名或 baseURL 不对</td><td>降级</td></tr>
+<tr><td class="mono">E_RATE_LIMIT</td><td>触发限流（429）</td><td>写冷却，5 分钟内不再自动请求</td></tr>
+<tr><td class="mono">E_BAD_REQUEST</td><td>请求被拒绝（400）</td><td>按能力位重试一次</td></tr>
+<tr><td class="mono">E_BAD_JSON</td><td>返回不是合法 JSON</td><td>改非流式重试一次</td></tr>
+<tr><td class="mono">E_EMPTY</td><td>模型未返回内容</td><td>按 thinking / length / no-frames / empty 分别解释</td></tr>
+<tr><td class="mono">E_TIMEOUT</td><td>超时（空闲或整体）</td><td>「模型响应超时（Ns）」</td></tr>
+<tr><td class="mono">E_ABORT</td><td>已取消（切岗位）</td><td>静默丢弃</td></tr>
+<tr><td class="mono">E_NETWORK</td><td>网络不可达 / 域名未授权</td><td>提示检查网络或权限</td></tr>
+<tr><td class="mono">E_NO_KEY</td><td>未配置模型 API</td><td>不打扰，只显示本地结果</td></tr>
+<tr><td class="mono">E_NO_PERM</td><td>缺少站点访问权限</td><td>引导授权</td></tr>
+<tr><td class="mono">E_COOLDOWN</td><td>冷却中</td><td>「限流冷却中，剩 N 分」</td></tr>
+<tr><td class="mono">E_LIMIT_DAY</td><td>今日达上限</td><td>给「手动放行一次」按钮</td></tr>
+<tr><td class="mono">E_DISABLED</td><td>岗位雷达已停用</td><td>不显示：正常路径下内容脚本根本不会发起</td></tr>
+<tr><td class="mono">E_NO_JD / E_NO_PROFILE</td><td>无正文 / 无标准</td><td>提示先补相应前置</td></tr>
+</tbody>
+</table>
+</div>
+
+<footer>
+  岗位雷达 · 软件设计说明书 v1.2 ｜ 对应软件版本 v0.3.3 ｜ 2026-11-29<br>
+  本文档描述的是已实现的系统形态，不含未来规划（规划见第 13.2 节）。代码规模与断言数取自当前仓库实际统计。
+</footer>
+
+</main>
+</div>
+
+<script>
+(function () {
+  var links = [].slice.call(document.querySelectorAll('#toc a'));
+  var map = {};
+  links.forEach(function (a) {
+    var id = a.getAttribute('href').slice(1);
+    var el = document.getElementById(id);
+    if (el) map[id] = a;
+  });
+  var ids = Object.keys(map);
+  if (!('IntersectionObserver' in window) || !ids.length) return;
+
+  var visible = {};
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      visible[e.target.id] = e.isIntersecting;
+    });
+    var current = null;
+    for (var i = 0; i < ids.length; i++) {
+      if (visible[ids[i]]) { current = ids[i]; break; }
+    }
+    if (!current) return;
+    links.forEach(function (a) { a.classList.remove('on'); });
+    map[current].classList.add('on');
+  }, { rootMargin: '-10% 0px -75% 0px', threshold: 0 });
+
+  ids.forEach(function (id) {
+    io.observe(document.getElementById(id));
+  });
+})();
+</script>
+</body>
+</html>
