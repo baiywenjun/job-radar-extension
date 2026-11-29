@@ -14,7 +14,7 @@
         return global.chrome.runtime.getManifest().version;
       }
     } catch (e) { /* 非扩展环境 */ }
-    return '0.3.1';
+    return '0.3.2';
   })();
 
   function brand() {
@@ -128,19 +128,142 @@
 .jr-btn.done{background:var(--goodbg);border-color:var(--goodline);color:var(--good);font-weight:600}
 .jr-mini{font-size:11px;color:var(--ink3);padding:0 13px 10px;background:#fff6eb}
 
-.jr-panel.collapsed{max-height:none}
-.jr-panel.collapsed .jr-body,.jr-panel.collapsed .jr-foot,.jr-panel.collapsed .jr-mini{display:none}
+/* 收起态：44×44 的方形图标，背景透明。
+   用户收起的唯一动机是「别挡着我看正文」，所以这里不留白底、不留阴影，
+   只在悬停时浮出一层浅底——否则收起后不过是换了一块新的遮挡物。
+   图标本身带橙色描边与投影，保证在深色/浅色页面上都看得见。 */
+.jr-fab{position:relative;width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
+  cursor:pointer;background:transparent;border:1px solid transparent;user-select:none;
+  transition:background .16s,border-color .16s,box-shadow .16s,transform .12s}
+.jr-fab:hover{background:rgba(255,255,255,.92);border-color:#f9c98f;
+  box-shadow:0 4px 16px rgba(112,55,9,.16)}
+/* 图标态不套 .jr-panel，拿不到那层 CSS 变量，所以焦点色写死成同一个橙。 */
+.jr-fab:focus-visible{outline:2px solid #e86b0a;outline-offset:2px}
+.jr-fab:active{transform:scale(.94)}
+.jr-fab svg{display:block;filter:drop-shadow(0 1px 2px rgba(90,42,4,.42))}
+/* 角标：判定中用脉动橙点表示「还在跑」，跑完换成档位色——
+   收起状态下这是唯一还能传达结果的通道，所以颜色必须跟档位一致。
+   11px 是下限：再小在白底/缩放页面上就分不出绿与棕了。 */
+.jr-fab-dot{position:absolute;top:4px;right:4px;width:11px;height:11px;border-radius:50%;
+  border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.jr-fab-dot.busy{animation:jrPulse 1.05s ease-in-out infinite}
+/* 待处理（待确认外发 / 已达上限）：换成带「!」的琥珀点。
+   这两个状态会静默卡住后续判定，收起时若不给信号，用户会以为工具坏了。 */
+.jr-fab-dot.act{width:15px;height:15px;top:3px;right:3px;background:#e67700;color:#fff;
+  font:700 10px/11px -apple-system,"PingFang SC",sans-serif;text-align:center;
+  animation:jrPulse 1.6s ease-in-out infinite}
+@keyframes jrPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.78)}}
 `;
 
   var host = null;
   var shadow = null;
   var root = null;
-  var collapsed = false;
+  var mini = false;          // 收起为 44×44 方形图标
   var lastData = null;
   var handlers = {};
   var bound = false;
   var busyText = '';
   var noticeKey = '';   // 提示内容指纹：内容未变则不重绘，避免 DOM 监听抖动导致闪烁
+  var noticeHtml = '';  // 提示态完整版 HTML：从图标展开时直接回填，不重跑指纹判断
+  var userTouched = false;   // 用户手动切过收起态后，异步读到的旧偏好不再覆盖
+  var prefLoaded = false;
+  var MINI_KEY = 'panelMini';
+
+  /* 收起后的图标：信号弧 + 圆点，用品牌橙描边，配 drop-shadow 保证在深色页面上也可见。
+     图形占 30/44：再小会在 44 的方框里显得空，再大就贴边、失去「小方块」的分寸。 */
+  var MINI_SVG =
+    '<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">' +
+    '<circle cx="15" cy="15" r="2.7" fill="#e86b0a"/>' +
+    '<path d="M15 3.4a11.6 11.6 0 0 1 11.6 11.6" fill="none" stroke="#e86b0a" stroke-width="2.6" stroke-linecap="round"/>' +
+    '<path d="M15 8.6a6.4 6.4 0 0 1 6.4 6.4" fill="none" stroke="#f08a2c" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<path d="M15 26.6A11.6 11.6 0 0 1 3.4 15" fill="none" stroke="#f5b073" stroke-width="2.4" stroke-linecap="round" opacity=".72"/>' +
+    '</svg>';
+
+  function miniHtml() {
+    var busy = false;
+    var color = '';
+    var needAct = '';
+    var tip = '岗位雷达 · 点击展开';
+
+    if (lastData) {
+      var ev = lastData.ev || {};
+      var j = lastData.judge || {};
+      busy = !!busyText || j.status === 'running';
+      color = gradeColor(ev.grade);
+
+      /* 收起态会掩盖「等你操作」的状态，而这两个状态会卡住之后所有自动判定：
+         不提示的话，用户只会看到面板不再出结论，以为工具坏了。 */
+      if (j.status === 'disclosure') needAct = '待确认外发';
+      else if (j.status === 'limited') needAct = (j.reason === 'cooldown' ? '限流冷却中' : '已达今日上限');
+
+      tip = '岗位雷达 · ' + (ev.score != null ? ev.score + ' 分 ' : '') +
+        (ev.gradeLabel || '') + (busy ? ' · 判定中…' : (needAct ? ' · ' + needAct : '')) +
+        '（点击展开）';
+    }
+
+    /* 优先级：判定中 > 待处理 > 档位色。
+       判定中只给脉动橙点，不叠档位色点——两个角标同时出现会让人
+       误以为「结论已经到了，只是还在跑」。 */
+    var dot;
+    if (busy) {
+      dot = '<span class="jr-fab-dot busy" style="background:#e86b0a"></span>';
+    } else if (needAct) {
+      dot = '<span class="jr-fab-dot act">!</span>';
+    } else {
+      dot = color ? '<span class="jr-fab-dot" style="background:' + color + '"></span>' : '';
+    }
+
+    return '<div class="jr-fab" data-act="toggle" role="button" tabindex="0" title="' +
+      esc(tip) + '" aria-label="' + esc(tip) + '">' + MINI_SVG + dot + '</div>';
+  }
+
+  /* 三个入口（点按钮、偏好异步回读、外部 update）都走这里，
+     避免任何一条渲染路径漏掉 mini 判断。 */
+  function paint() {
+    if (!root) return;
+    if (mini) {
+      root.innerHTML = miniHtml();
+      return;
+    }
+    if (lastData) {
+      render();
+      return;
+    }
+    if (noticeHtml) root.innerHTML = noticeHtml;
+  }
+
+  function setMini(v) {
+    mini = !!v;
+    userTouched = true;
+    saveMiniPref();
+    paint();
+  }
+
+  /* 只是一个布尔值的界面偏好，直接落 storage.local，不为它开消息通道。
+     这里不含岗位数据、不碰 Key——业务数据仍然一律交给 service worker。 */
+  function saveMiniPref() {
+    try {
+      if (!global.chrome || !global.chrome.storage || !global.chrome.storage.local) return;
+      var o = {};
+      o[MINI_KEY] = mini;
+      global.chrome.storage.local.set(o);
+    } catch (e) { /* preview / 测试环境没有 storage */ }
+  }
+
+  function loadMiniPref() {
+    if (prefLoaded) return;
+    prefLoaded = true;
+    try {
+      if (!global.chrome || !global.chrome.storage || !global.chrome.storage.local) return;
+      global.chrome.storage.local.get(MINI_KEY, function (r) {
+        if (userTouched) return;       // 用户已经手动切过，不用旧值覆盖他的选择
+        if (r && r[MINI_KEY] === true && !mini) {
+          mini = true;
+          paint();
+        }
+      });
+    } catch (e) { /* 同上 */ }
+  }
 
   function mount() {
     if (host && document.documentElement.contains(host)) return;
@@ -158,6 +281,7 @@
     shadow.appendChild(style);
     root = document.createElement('div');
     shadow.appendChild(root);
+    loadMiniPref();
   }
 
   function hide() {
@@ -217,12 +341,15 @@
       : '<button class="jr-btn" data-act="re-extract">重新抽取</button>' +
         '<button class="jr-btn" data-act="diag">复制诊断</button>';
 
-    root.innerHTML =
+    /* 提示态也要能从图标展开回来：这里把完整版存下来，
+       展开时直接回填，不重跑上面的指纹判断（否则会被 early return 挡住）。 */
+    noticeHtml =
       '<div class="jr-panel">' +
       '<div class="jr-head">' +
       brand() +
       '<div class="jr-spacer"></div>' +
       '<button class="jr-icon" data-act="re-extract" title="重新抽取">↻</button>' +
+      '<button class="jr-icon" data-act="toggle" title="收起为图标">－</button>' +
       '<button class="jr-icon" data-act="dismiss" title="关闭">×</button>' +
       '</div>' +
       '<div class="jr-body">' +
@@ -233,6 +360,8 @@
       '</div>' +
       '<div class="jr-foot">' + acts + '</div>' +
       '</div>';
+
+    root.innerHTML = mini ? miniHtml() : noticeHtml;
   }
 
   function gradeColor(grade) {
@@ -481,14 +610,14 @@
     var tAction = modelMode ? '标准要求但原文未提及' : '建设动作 / 工程指标';
     var tWeak = modelMode ? '减分项 / 风险' : '减分项';
 
-    root.innerHTML =
-      '<div class="jr-panel' + (collapsed ? ' collapsed' : '') + '">' +
+    var full =
+      '<div class="jr-panel">' +
       '<div class="jr-head">' +
       brand() +
       (busyText ? '<span class="jr-busy">' + esc(busyText) + '</span>' : '') +
       '<div class="jr-spacer"></div>' +
       '<button class="jr-icon" data-act="re-extract" title="重新抽取">↻</button>' +
-      '<button class="jr-icon" data-act="toggle" title="折叠 / 展开">' + (collapsed ? '＋' : '－') + '</button>' +
+      '<button class="jr-icon" data-act="toggle" title="收起为方形图标">－</button>' +
       '</div>' +
       stdBar(d) +
       prog +
@@ -522,6 +651,8 @@
       ' 字' + (f.dirty && f.dirty.ui ? '（已清理 ' + f.dirty.ui + ' 处页面控件）' : '') +
       ' · 判定：' + esc(judgeLabel(d)) + ' · 仅个人使用，不采集他人信息</div>' +
       '</div>';
+
+    root.innerHTML = mini ? miniHtml() : full;
   }
 
   function bind() {
@@ -534,8 +665,7 @@
       if (!btn) return;
       var act = btn.getAttribute('data-act');
       if (act === 'toggle') {
-        collapsed = !collapsed;
-        render();
+        setMini(!mini);
       } else if (act === 'dismiss') {
         hide();
       } else if (act === 'save' && handlers.onSave) {
@@ -559,6 +689,16 @@
       if (!el || !el.getAttribute) return;
       if (el.getAttribute('data-act') !== 'profile') return;
       if (handlers.onSwitchProfile) handlers.onSwitchProfile(el.value);
+    });
+
+    /* 图标是 role=button + tabindex=0，键盘要能开；只处理 toggle，
+       免得把下拉框的空格键吃掉。 */
+    shadow.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      var el = e.target;
+      if (!el || !el.getAttribute || el.getAttribute('data-act') !== 'toggle') return;
+      e.preventDefault();
+      setMini(!mini);
     });
   }
 

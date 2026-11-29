@@ -373,11 +373,16 @@ check('面板：找到复制诊断按钮', !!host.shadowRoot.querySelector('[dat
 fireClick('[data-act="diag"]');
 check('面板：点击诊断触发回调', diagCalled === 1, '实际调用 ' + diagCalled + ' 次');
 
-check('面板：找到折叠按钮', !!host.shadowRoot.querySelector('[data-act="toggle"]'));
+check('面板：找到收起按钮', !!host.shadowRoot.querySelector('[data-act="toggle"]'));
 fireClick('[data-act="toggle"]');
-check('面板：折叠生效', host.shadowRoot.querySelector('.jr-panel').classList.contains('collapsed'));
+check('面板：收起为方形图标', !!host.shadowRoot.querySelector('.jr-fab'));
+check('面板：收起后不再渲染正文', !host.shadowRoot.querySelector('.jr-body'));
+const fabDot = host.shadowRoot.querySelector('.jr-fab-dot');
+check('面板：图标带档位色点', !!fabDot && /background:\s*#/.test(fabDot.getAttribute('style') || ''),
+  fabDot && fabDot.getAttribute('style'));
 fireClick('[data-act="toggle"]');
-check('面板：展开生效', !host.shadowRoot.querySelector('.jr-panel').classList.contains('collapsed'));
+check('面板：点图标展开回完整面板',
+  !!host.shadowRoot.querySelector('.jr-panel') && !host.shadowRoot.querySelector('.jr-fab'));
 
 // 状态更新不应破坏渲染
 P.markSaved({ seenCount: 3, staleDays: 46 });
