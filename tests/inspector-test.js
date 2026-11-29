@@ -197,6 +197,7 @@ try {
   [
     '../common/util.js',
     '../common/rules.js',
+    '../common/sites.js',
     '../common/history.js',
     '../common/settings.js',
     '../common/profiles.js',

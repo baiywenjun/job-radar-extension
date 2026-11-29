@@ -10,6 +10,7 @@ const root = path.join(__dirname, '..');
 const pairs = [
   ['../src/common/util.js', 'src/common/util.js'],
   ['../src/common/rules.js', 'src/common/rules.js'],
+  ['../src/common/sites.js', 'src/common/sites.js'],
   ['../src/content/adapters.js', 'src/content/adapters.js'],
   ['../src/content/extract.js', 'src/content/extract.js'],
   ['../src/content/panel.js', 'src/content/panel.js'],

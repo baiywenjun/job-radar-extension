@@ -11,6 +11,7 @@
 
   var U = window.JR_UTIL;
   var R = window.JR_RULES;
+  var S = window.JR_SITES;
   var DB = window.JR_DB;
   var X = window.JR_EXPORT;
   var H = window.JR_HISTORY;
@@ -165,11 +166,18 @@
         ' · 见到 ' + (r.seenCount || 1) + ' 次 · 点开看检查器';
       var v = verdictMap[r.key];
       var mark = v ? ' <span class="src ok" title="有模型判定">模型</span>' : '';
+      /* 来源徽标：一屏里混着几个站的记录时，「这条是哪个站投的」必须先看见。
+         短名 + title 里挂全名与域名，鼠标停一下就能确认，不占列宽。 */
+      var sd = S && S.describe ? S.describe(r) : { short: '', name: '', host: '' };
+      var siteBadge = sd.short
+        ? ' <span class="src site" title="' + esc((sd.name || '') + (sd.host ? ' · ' + sd.host : '')) + '">' +
+          esc(sd.short) + '</span>'
+        : '';
       return (
         '<tr>' +
         '<td><span class="sc ' + (r.grade || '') + '" title="' + esc(gradeLabel(r.grade)) + '">' + (r.score || 0) + '</span></td>' +
         '<td class="jt"><a href="#" data-insp="' + esc(r.key) + '" title="' + esc(title) + '">' +
-          esc(r.jobTitle || '未命名') + '</a>' + mark + '</td>' +
+          esc(r.jobTitle || '未命名') + '</a>' + siteBadge + mark + '</td>' +
         '<td class="co" title="' + esc(r.company || '') + '">' + esc(r.company || '—') + '</td>' +
         '<td class="sal">' + esc(r.salaryText || '—') + '</td>' +
         '<td>' + esc(r.city || '—') + '</td>' +
@@ -188,6 +196,13 @@
   function byKey(key) {
     for (var i = 0; i < all.length; i++) if (all[i].key === key) return all[i];
     return null;
+  }
+
+  /* 来源行：站点名 + 域名。老记录没有 sourceHost 时由 sites.js 从 url 反解，
+     反解不出来只显示站点名——不猜。 */
+  function siteLabel(job) {
+    if (S && S.label) return S.label(job);
+    return job.siteName || '';
   }
 
   function srcBadge(label) {
@@ -368,7 +383,8 @@
         fieldRow('薪资', esc(job.salaryText || '—') + srcBadge(src.salary)) +
         fieldRow('城市', esc(job.city || '—') + srcBadge(src.city)) +
         fieldRow('经验', esc(job.experienceText || '—') + srcBadge(src.experience)) +
-        fieldRow('平台', esc(job.siteName || '—')) +
+        fieldRow('来源', esc(siteLabel(job) || '—')) +
+        fieldRow('平台ID', '<code>' + esc(job.platform || (S && S.describe ? S.describe(job).id : '') || '—') + '</code>') +
         fieldRow('挂牌', U.fmtDate(job.firstSeen) + ' 起 · 见到 ' + (job.seenCount || 1) + ' 次 · ' +
           days(job) + ' 天') +
         fieldRow('族群', esc(job.groupLabel || '未归类')) +

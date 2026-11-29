@@ -696,6 +696,159 @@
 
 </script>
 <script>
+/* 岗位雷达 · 站点身份表
+ *
+ * 这里是「这条数据来自哪个站点」的唯一真值：内容脚本的域名识别、弹窗的导出列、
+ * 检查器的来源行全部读同一份，避免出现「面板写智联招聘、导出写 zhaopin」这类漂移。
+ *
+ * 选择器不在这张表里——它们只在 adapters.js，因为那是内容脚本专用的东西，
+ * 弹窗与 service worker 都没有 DOM 可查。
+ */
+(function (global) {
+  'use strict';
+
+  var SITES = [
+    {
+      id: 'zhipin',
+      name: 'BOSS 直聘',
+      short: 'BOSS',
+      hostPattern: /(^|\.)zhipin\.com$/i
+    },
+    {
+      id: 'liepin',
+      name: '猎聘',
+      short: '猎聘',
+      hostPattern: /(^|\.)liepin\.com$/i
+    },
+    {
+      id: 'maimai',
+      name: '脉脉',
+      short: '脉脉',
+      hostPattern: /(^|\.)maimai\.cn$/i
+    },
+    {
+      id: 'iguopin',
+      name: '国聘',
+      short: '国聘',
+      hostPattern: /(^|\.)iguopin\.com$/i
+    },
+    {
+      /* 详情在 www.zhaopin.com/jobdetail/…，旧版在 jobs.zhaopin.com/<ID>.htm，
+         搜索在 sou.zhaopin.com（只带 query，没有详情路径） */
+      id: 'zhaopin',
+      name: '智联招聘',
+      short: '智联',
+      hostPattern: /(^|\.)zhaopin\.com$/i
+    },
+    {
+      /* 详情在 jobs.51job.com/<城市>/<ID>.html，新版在 we.51job.com/pc/jobdetail */
+      id: 'job51',
+      name: '前程无忧',
+      short: '无忧',
+      hostPattern: /(^|\.)51job\.com$/i
+    }
+  ];
+
+  /* 名称比较要容忍空格与大小写差异：历史记录里存过「BOSS直聘」和「BOSS 直聘」两种。 */
+  function norm(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, '').toLowerCase();
+  }
+
+  function byId(id) {
+    var want = norm(id);
+    if (!want) return null;
+    for (var i = 0; i < SITES.length; i++) {
+      if (SITES[i].id === id) return SITES[i];
+    }
+    for (var j = 0; j < SITES.length; j++) {
+      if (norm(SITES[j].id) === want) return SITES[j];
+    }
+    return null;
+  }
+
+  function byName(name) {
+    var want = norm(name);
+    if (!want) return null;
+    for (var i = 0; i < SITES.length; i++) {
+      if (norm(SITES[i].name) === want) return SITES[i];
+    }
+    return null;
+  }
+
+  function byHost(hostname) {
+    var host = String(hostname || '');
+    if (!host) return null;
+    for (var i = 0; i < SITES.length; i++) {
+      if (SITES[i].hostPattern.test(host)) return SITES[i];
+    }
+    return null;
+  }
+
+  function nameOf(id) {
+    var s = byId(id);
+    return s ? s.name : '';
+  }
+
+  /* 列表里只放两三个字的短名：岗位库一屏七八行，全名会把职位名挤掉。 */
+  function shortOf(id) {
+    var s = byId(id);
+    return s ? (s.short || s.name) : '';
+  }
+
+  function hostOf(id) {
+    var s = byId(id);
+    return s ? s.hostPattern : null;
+  }
+
+  function hostFromUrl(url) {
+    try {
+      return new URL(String(url || '')).hostname || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /* 从一条岗位记录里还原「来源」三元组。
+   *
+   * 老记录（0.3.0 之前）可能只有 siteName 没有 platform，也可能两者都没有、
+   * 只剩 url。三种情况都要能给出一个可读的来源，否则导出表里会出现空列，
+   * 用户就无法回答「这条是从哪个站来的」——而这正是溯源的全部意义。
+   * 拿不准时宁可留空，也不要按 url 猜一个可能错的站点名。 */
+  function describe(job) {
+    job = job || {};
+    var site = byId(job.platform) || byName(job.siteName);
+    var host = job.sourceHost || hostFromUrl(job.url);
+    return {
+      id: site ? site.id : (job.platform || ''),
+      name: site ? site.name : (job.siteName || ''),
+      short: site ? (site.short || site.name) : (job.siteName || ''),
+      host: host
+    };
+  }
+
+  /* 人类可读的一行，如「智联招聘 · www.zhaopin.com」；缺域名时只给站点名。 */
+  function label(job) {
+    var d = describe(job);
+    if (d.name && d.host) return d.name + ' · ' + d.host;
+    return d.name || d.host || '';
+  }
+
+  global.JR_SITES = {
+    SITES: SITES,
+    byId: byId,
+    byName: byName,
+    byHost: byHost,
+    nameOf: nameOf,
+    shortOf: shortOf,
+    hostOf: hostOf,
+    hostFromUrl: hostFromUrl,
+    describe: describe,
+    label: label
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
 /* 岗位雷达 · 站点适配层
  * 招聘平台的前端类名经常改版，所以这里的每条字段都配了多个候选选择器，
  * 全部失败时由 extract.js 走「页面标题解析 → 文本启发」两级兜底，
@@ -704,11 +857,16 @@
 (function (global) {
   'use strict';
 
+  /* 站点 id / 名称 / 域名识别统一从 JR_SITES 取，这里只负责「怎么从 DOM 里读」。
+     两处各写一份的结果是导出写 zhaopin、面板写智联招聘，对不上账。 */
+  var S = global.JR_SITES;
+  if (!S) throw new Error('JR_SITES 未加载：sites.js 必须排在 adapters.js 之前');
+
   var SITE_ADAPTERS = [
     {
       id: 'zhipin',
-      name: 'BOSS 直聘',
-      hostPattern: /(^|\.)zhipin\.com$/i,
+      name: S.nameOf('zhipin'),
+      hostPattern: S.hostOf('zhipin'),
       // 只认标准的 /job_detail/ 详情路径；/web/geek/jobs 是搜索结果页，不能算详情
       detailPattern: /\/job_detail\/|job_detail\.html/,
       selectors: {
@@ -759,8 +917,8 @@
     },
     {
       id: 'liepin',
-      name: '猎聘',
-      hostPattern: /(^|\.)liepin\.com$/i,
+      name: S.nameOf('liepin'),
+      hostPattern: S.hostOf('liepin'),
       // /job/1234567.shtml 是详情；/zhaopin/ 是搜索列表页，不能算详情
       detailPattern: /\/job\/[a-z0-9]+|\/a\/[a-z0-9]+/i,
       selectors: {
@@ -805,8 +963,8 @@
     },
     {
       id: 'maimai',
-      name: '脉脉',
-      hostPattern: /(^|\.)maimai\.cn$/i,
+      name: S.nameOf('maimai'),
+      hostPattern: S.hostOf('maimai'),
       detailPattern: /\/job\/[a-z0-9_-]{6,}|\/jobinfo\/|\/jobs\/[a-z0-9_-]{6,}/i,
       selectors: {
         jobTitle: [
@@ -849,8 +1007,8 @@
     },
     {
       id: 'iguopin',
-      name: '国聘',
-      hostPattern: /(^|\.)iguopin\.com$/i,
+      name: S.nameOf('iguopin'),
+      hostPattern: S.hostOf('iguopin'),
       // 详情形如 /job/detail?id=xxx、/position/12345；/job/list 是列表页
       detailPattern: /\/job\/detail|\/position\/detail|\/job\/\d+|\/position\/\d+|\/recruit\/detail/i,
       selectors: {
@@ -890,6 +1048,140 @@
           '.position-desc',
           '.detail-content',
           '.content'
+        ]
+      }
+    },
+    {
+      /* 智联招聘
+       * 详情：https://www.zhaopin.com/jobdetail/CCL…J….htm
+       * 旧版：https://jobs.zhaopin.com/<ID>.htm
+       * 公司页：/companydetail/… 与 /company/… 必须排除，否则在公司主页也会弹面板。
+       *
+       * 类名注意 `.describtion` 不是笔误：智联线上就是这个名字（describe 的错误拼写），
+       * 「修正」成 .description 会直接取不到 JD。
+       */
+      id: 'zhaopin',
+      name: S.nameOf('zhaopin'),
+      hostPattern: S.hostOf('zhaopin'),
+      detailPattern: /\/jobdetail\/|^\/[A-Za-z0-9]{6,}\.htm/i,
+      selectors: {
+        jobTitle: [
+          '.summary-plane__title h1',
+          '.summary-plane__title',
+          '.job-summary__title h1',
+          '.job-summary__title',
+          '.job-summary h1',
+          '.job-detail-title h1',
+          'h1.job-name',
+          '.job-name',
+          '.position-title',
+          'h1'
+        ],
+        company: [
+          '.company-info__name',
+          '.company-info__title',
+          '.company__title',
+          '.company-info .company-name',
+          '.company-name',
+          '.company-title',
+          '[class*="companyName"]',
+          '[class*="company-name"]'
+        ],
+        salary: [
+          '.summary-plane__salary',
+          '.job-summary__salary',
+          '.job-salary',
+          '.salary',
+          '[class*="salary"]'
+        ],
+        meta: [
+          '.summary-plane__tags',
+          '.job-summary__tags',
+          '.job-tags',
+          '.job-detail__tags',
+          '[class*="summary-plane__tag"]'
+        ],
+        active: [
+          '.recruiter-info__active',
+          '.recruiter-info .active-time',
+          '.recruiter-info',
+          '.active-time',
+          '[class*="activeTime"]'
+        ],
+        jd: [
+          '.describtion__detail-content',
+          '.describtion',
+          '.job-detail-content',
+          '.job-describtion',
+          '.job-detail__content',
+          '.detail-content',
+          '[class*="detail-content"]'
+        ]
+      }
+    },
+    {
+      /* 前程无忧（51job）
+       * 详情：https://jobs.51job.com/<城市>/<ID>.html
+       * 新版：https://we.51job.com/pc/jobdetail?jobId=<ID>
+       * 公司页：/company/<ID>.html、/all/co<ID>.html 必须排除。
+       *
+       * 老版正文容器就叫 `.job_msg`（带下划线），新版是 BEM 风格，
+       * 两套都留着：用户从搜索结果点进来可能落在任意一版。
+       */
+      id: 'job51',
+      name: S.nameOf('job51'),
+      hostPattern: S.hostOf('job51'),
+      detailPattern: /\/(?!company\/)[a-z0-9_-]+\/\d{6,}\.html|\/jobdetail/i,
+      selectors: {
+        jobTitle: [
+          '.tHeader .cn h1',
+          '.cn h1',
+          'h1[title]',
+          '.job-title',
+          '[class*="jobTitle"]',
+          'h1'
+        ],
+        company: [
+          '.cname a',
+          '.cname',
+          '.com_msg a',
+          '.company-name',
+          '.company-title',
+          '[class*="companyName"]',
+          '[class*="company-name"]'
+        ],
+        salary: [
+          '.tHeader .cn strong',
+          '.cn strong',
+          '.job_msg .tobold',
+          '.tobold',
+          '.salary',
+          '[class*="salary"]'
+        ],
+        meta: [
+          '.jtag',
+          '.tHeader .jtag',
+          '.job-tags',
+          '.job-tag',
+          '.tag-list',
+          '[class*="jtag"]'
+        ],
+        active: [
+          '.job_human .ihu',
+          '.job_human',
+          '.push-time',
+          '.active-time',
+          '[class*="activeTime"]'
+        ],
+        jd: [
+          '.bmsg.job_msg',
+          '.job_msg',
+          'div[class*="job_msg"]',
+          '.job-desc',
+          '.job-description',
+          '[class*="jobDesc"]',
+          '[class*="job-description"]',
+          '.job-detail-content'
         ]
       }
     }
@@ -1969,6 +2261,9 @@
     return {
       platform: adapter.id,
       siteName: adapter.name,
+      /* 域名单独留一份：同一个站点会有多个子域（jobs.51job.com / we.51job.com），
+         只存站点名回答不了「这条到底从哪个入口抓的」，出问题时无从回溯。 */
+      sourceHost: location.hostname || '',
       url: location.href,
       docTitle: docTitle,
       jobTitle: jobTitle,
@@ -2058,7 +2353,7 @@
         return global.chrome.runtime.getManifest().version;
       }
     } catch (e) { /* 非扩展环境 */ }
-    return '0.3.0';
+    return '0.3.1';
   })();
 
   function brand() {

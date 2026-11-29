@@ -13,6 +13,7 @@
 
   var U = global.JR_UTIL;
   var R = global.JR_RULES;
+  var S = global.JR_SITES;
 
   var BOM = '\ufeff';
 
@@ -41,6 +42,17 @@
     return U && U.daysBetween ? U.daysBetween(job.firstSeen) : 0;
   }
 
+  /* 来源三元组。sites.js 未加载时（例如有人单独引 export.js）退回记录自带字段，
+     保证导出不因为少一个脚本就整体抛错。 */
+  function sourceOf(job) {
+    if (S && S.describe) return S.describe(job);
+    return {
+      id: job.platform || '',
+      name: job.siteName || '',
+      host: job.sourceHost || ''
+    };
+  }
+
   function evidenceText(v) {
     if (!v || !v.evidence || !v.evidence.length) return '';
     return v.evidence.map(function (e) {
@@ -67,6 +79,7 @@
      字段名改动只改这一处，三个格式不会漂。 */
   function shape(job, v) {
     var judged = !!(v && v.grade);
+    var src = sourceOf(job);
     return {
       key: job.key || '',
       score: judged ? (v.score || 0) : (job.score || 0),
@@ -90,7 +103,11 @@
       salaryText: job.salaryText || '',
       city: job.city || '',
       experienceText: job.experienceText || '',
-      siteName: job.siteName || '',
+      /* 来源统一走 sites.describe：老记录只有 siteName、更老的只有 url，
+         直接读 job.platform 会导出一片空列。 */
+      platform: src.id,
+      siteName: src.name,
+      sourceHost: src.host,
       firstSeen: job.firstSeen || 0,
       lastSeen: job.lastSeen || 0,
       seenCount: job.seenCount || 1,
@@ -114,7 +131,8 @@
 
   var CSV_HEADERS = [
     '评分', '档位', '一句话结论', '判定来源', '模型', '标准', '标准版本', '置信度',
-    '判定时间', '族群', '职位', '公司', '薪资', '城市', '经验', '平台',
+    '判定时间', '族群', '职位', '公司', '薪资', '城市', '经验',
+    '平台', '平台ID', '来源域名',
     '首次记录', '最后见到', '见到次数', '挂牌天数',
     '强信号', '减分项', '证据与原文', '缺失项', '风险项', '链接'
   ];
@@ -140,6 +158,8 @@
         r.city,
         r.experienceText,
         r.siteName,
+        r.platform,
+        r.sourceHost,
         U.fmtDate(r.firstSeen),
         U.fmtDate(r.lastSeen),
         r.seenCount,
@@ -235,7 +255,9 @@
         return {
           key: r.key,
           url: r.url,
-          platform: r.siteName,
+          platform: r.platform,
+          platformName: r.siteName,
+          sourceHost: r.sourceHost,
           jobTitle: r.jobTitle,
           company: r.company,
           salaryText: r.salaryText,

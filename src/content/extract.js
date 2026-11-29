@@ -1033,6 +1033,9 @@
     return {
       platform: adapter.id,
       siteName: adapter.name,
+      /* 域名单独留一份：同一个站点会有多个子域（jobs.51job.com / we.51job.com），
+         只存站点名回答不了「这条到底从哪个入口抓的」，出问题时无从回溯。 */
+      sourceHost: location.hostname || '',
       url: location.href,
       docTitle: docTitle,
       jobTitle: jobTitle,

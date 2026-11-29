@@ -12,6 +12,7 @@ const { JSDOM } = require('jsdom');
 
 require('../src/common/util.js');
 require('../src/common/rules.js');
+require('../src/common/sites.js');
 require('../src/content/adapters.js');
 require('../src/content/extract.js');
 require('../src/content/diagnose.js');

@@ -75,6 +75,9 @@
       key: d.key,
       platform: f.platform,
       siteName: f.siteName,
+      /* 来源三元组一起落库：平台 id 供程序比对，中文名供人看，域名供回溯。
+         老记录没有 sourceHost，读取端用 url 兜底（见 sites.js describe）。 */
+      sourceHost: f.sourceHost || '',
       jobTitle: f.jobTitle,
       company: f.company,
       salaryText: f.salaryText,
@@ -418,6 +421,7 @@
         experienceText: f.experienceText,
         platform: f.platform,
         siteName: f.siteName,
+        sourceHost: f.sourceHost || '',
         url: f.url
       },
       sources: f.sources || {},

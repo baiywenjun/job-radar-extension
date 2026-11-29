@@ -25,6 +25,7 @@ function check(name, cond, detail) {
 
 require(path.join(__dirname, '../src/common/util.js'));
 require(path.join(__dirname, '../src/common/rules.js'));
+require(path.join(__dirname, '../src/common/sites.js'));
 require(path.join(__dirname, '../src/popup/export.js'));
 
 const X = globalThis.JR_EXPORT;
@@ -126,12 +127,24 @@ check('一句话结论取模型的', rows[0].oneLine === verdicts[1].oneLine, ro
 check('证据保留原文与核实标记',
   rows[0].evidence[1].quote === '能适应长期驻场' && rows[0].evidence[1].verified === false);
 
+/* ---------- 1.5 来源字段 ---------- */
+/* 夹具里第一条是 0.3.0 之前的记录：有 siteName 与 url，但没有 platform / sourceHost。
+   导出必须自己补回来，否则用户拿到 CSV 无法回答「这条从哪个站来的」。 */
+console.log('\n=== 来源字段 ===');
+check('缺 platform 时按站点名补回 id', rows[0].platform === 'zhipin', rows[0].platform);
+check('缺 sourceHost 时从 url 反解域名', rows[0].sourceHost === 'www.zhipin.com', rows[0].sourceHost);
+check('站点名按站点表规范化（去掉空格差异）', rows[0].siteName === 'BOSS 直聘', rows[0].siteName);
+check('第二条按 url 认出猎聘', rows[1].platform === 'liepin' && rows[1].sourceHost === 'www.liepin.com',
+  rows[1].platform + ' / ' + rows[1].sourceHost);
+
 /* ---------- 2. CSV ---------- */
 console.log('\n=== CSV ===');
 const csv = X.toCSV(jobs, map);
 const lines = csv.split('\r\n');
 check('行数 = 表头 + 岗位数', lines.length === 3, String(lines.length));
-check('列数与表头一致', X.CSV_HEADERS.length === 26, String(X.CSV_HEADERS.length));
+check('列数与表头一致', X.CSV_HEADERS.length === 28, String(X.CSV_HEADERS.length));
+check('CSV 含平台ID 列值', csv.indexOf('zhipin') !== -1, csv.slice(0, 300));
+check('CSV 含来源域名列值', csv.indexOf('www.zhipin.com') !== -1, csv.slice(0, 300));
 check('表头含「一句话结论」', lines[0].indexOf('一句话结论') !== -1);
 check('表头含「证据与原文」', lines[0].indexOf('证据与原文') !== -1);
 check('表头含「标准版本」', lines[0].indexOf('标准版本') !== -1);
@@ -156,8 +169,8 @@ function countCells(line) {
   }
   return n;
 }
-check('第一行数据字段数 = 26', countCells(lines[1]) === 26, String(countCells(lines[1])));
-check('第二行数据字段数 = 26', countCells(lines[2]) === 26, String(countCells(lines[2])));
+check('第一行数据字段数 = 28', countCells(lines[1]) === 28, String(countCells(lines[1])));
+check('第二行数据字段数 = 28', countCells(lines[2]) === 28, String(countCells(lines[2])));
 
 check('csvCell 处理换行', X.csvCell('a\nb') === '"a\nb"', X.csvCell('a\nb'));
 check('csvCell 原样返回普通文本', X.csvCell('abc') === 'abc');

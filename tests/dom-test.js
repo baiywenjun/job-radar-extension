@@ -6,6 +6,7 @@ const { JSDOM } = require('jsdom');
 
 require('../src/common/util.js');
 require('../src/common/rules.js');
+require('../src/common/sites.js');
 require('../src/content/adapters.js');
 require('../src/content/extract.js');
 
@@ -310,7 +311,9 @@ check('JD 噪声：JD 正文完整抽取', fNoise && fNoise.jdText.length > 250,
 check('详情页判定：BOSS 详情页', A.isDetailPage(A.SITE_ADAPTERS[0], 'https://www.zhipin.com/job_detail/abc.html') === true);
 check('详情页判定：BOSS 列表页', A.isDetailPage(A.SITE_ADAPTERS[0], 'https://www.zhipin.com/web/geek/jobs?query=ai') === false);
 check('列表页识别', A.looksLikeListPage('https://www.zhipin.com/web/geek/jobs?query=ai') === true);
-check('适配器：支持 4 个平台', A.SITE_ADAPTERS.length === 4);
+check('适配器：每个站点在 sites.js 都有登记',
+  A.SITE_ADAPTERS.length === global.JR_SITES.SITES.length,
+  A.SITE_ADAPTERS.length + ' vs ' + global.JR_SITES.SITES.length);
 check('适配器：未知域名返回 null', A.getAdapter('example.com') === null);
 
 /* ---------- 用例 6：面板渲染 ---------- */
