@@ -157,7 +157,23 @@
         btn.textContent = '已复制（预览）';
         setTimeout(function () { btn.textContent = old; }, 1200);
       },
-      onReextract: function () { render(current); }
+      onReextract: function () { render(current); },
+      /* 预览里没有真实的开关存储，电源键用一张说明卡代替：
+         让人看到"按下去会发生什么"，而不是按下去毫无反应。 */
+      onPower: function () {
+        P.notice('已停用（预览）', [
+          '实际插件里，点这个键会立刻收起面板，并停止这一页的抽取与判定。',
+          '停用状态保存在本机，所有招聘页面同步生效，不会发出任何模型请求。',
+          '重新启用：点浏览器工具栏的岗位雷达图标，打开顶部开关。'
+        ], {
+          tone: 'info',
+          foot: '预览页不写存储，这里只演示停用后的页面状态。点下方「重新抽取」回到面板。',
+          handlers: {
+            onReextract: function () { render(current); },
+            onPower: function () { render(current); }
+          }
+        });
+      }
     });
   }
 

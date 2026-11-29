@@ -15,6 +15,7 @@
   var P = window.JR_PANEL;
   var D = window.JR_DIAGNOSE;
   var V = window.JR_VERDICT;
+  var SW = window.JR_SWITCH;
 
   var adapter = null;
   var lastFingerprint = '';
@@ -28,7 +29,14 @@
   var hasRendered = false;  // 是否曾成功渲染过岗位面板
   var lastIssueKey = '';    // 问题日志去重：同一类问题只写一次
   var runTimer = null;
+  var tickTimer = null;
   var observer = null;
+
+  /* 启停状态。booted 与 enabled 分开：enabled 是"用户想不想用"，
+     booted 是"这一页当前是否真的在工作"。域名不在支持列表时
+     enabled=true 而 booted=false，两者不能合并成一个变量。 */
+  var enabled = false;
+  var booted = false;
 
   /* ---------- 模型判定状态 ---------- */
   var cfg = null;           // SETTINGS_PUBLIC 的返回：能不能判定、用哪条标准
@@ -39,6 +47,7 @@
   /* 依赖缺失不能静默 return，否则用户只看到「插件没反应」，无从排查 */
   var missing = [];
   if (!U) missing.push('util.js');
+  if (!SW) missing.push('switch.js');
   if (!R) missing.push('rules.js');
   if (!E) missing.push('extract.js');
   if (!A) missing.push('adapters.js');
@@ -225,6 +234,17 @@
         lastFingerprint = '';
         retry = 0;
         run(true);
+      },
+      /* 面板上的电源键：先让本页立刻停下，再写存储通知其它标签页。
+         顺序反过来会出现「点了停用、面板还亮着等 storage 回环」的空窗。
+         写入失败要回滚，否则开关显示停用、实际还在跑。 */
+      onPower: function () {
+        apply(false);
+        if (!SW) return;
+        SW.set(false).catch(function (e) {
+          apply(true);
+          console.info(TAG + ' 停用失败，已恢复启用：' + ((e && e.message) || e));
+        });
       }
     };
   }
@@ -625,7 +645,10 @@
   }
 
   function run(force) {
-    if (!adapter) return;
+    /* 停用后仍可能有一次已排队的调用（observer 回调、tick、scheduleRun 的尾巴）。
+       这里兜住它，避免面板被重新画出来——teardown 之后再出现一块面板，
+       用户会以为开关没生效。 */
+    if (!booted || !adapter) return;
     var f = E.extract(adapter);
     var isDetail = A.isDetailPage(adapter, location.href);
     var hasPane = isDetail || E.hasDetailPane(adapter);
@@ -810,6 +833,7 @@
   }
 
   function tick() {
+    if (!booted) return;
     var changed = false;
     if (location.href !== lastHref) {
       lastHref = location.href;
@@ -825,12 +849,19 @@
     scheduleRun(600);
   }
 
-  function init() {
+  /* ---------- 启停状态机 ----------
+   * boot() 做「这一页开始工作」：建宿主、挂监听、起轮询、首次渲染。
+   * teardown() 必须把上面每一样都收回：定时器不清会继续 tick，observer 不断
+   * 会继续触发抽取，端口不断则一次在途判定仍会照常扣费。
+   */
+  function boot() {
+    if (booted) return;
     adapter = A.getAdapter(location.hostname);
     if (!adapter) {
       console.log(TAG + ' 当前域名不在支持列表：' + location.hostname);
       return;
     }
+    booted = true;
 
     console.log(TAG + ' 已注入 · ' + adapter.name + ' · ' + location.href);
 
@@ -839,7 +870,7 @@
        导致面板永远不出现。 */
     P.bind();          // 先建宿主，避免它的插入触发下面的 DOM 监听
     startObserver();
-    setInterval(tick, 1300);
+    tickTimer = setInterval(tick, 1300);
 
     /* 先把配置取回来再首次渲染：否则第一屏没有标准下拉，
        而且判定要等配置到了才开始，用户会白等一轮。 */
@@ -850,5 +881,50 @@
     });
   }
 
-  init();
+  function teardown() {
+    booted = false;
+    cancelJudge();                       // 在途判定必须掐断，否则还在花钱
+    if (runTimer) { clearTimeout(runTimer); runTimer = null; }
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+    if (observer) {
+      try { observer.disconnect(); } catch (e) { /* 已断 */ }
+      observer = null;
+    }
+
+    /* 内部状态一并归零：重新启用时要像刚进页面一样重新抽取，
+       而不是拿着停用前的指纹在比对那一步直接 return。 */
+    current = null;
+    lastFingerprint = '';
+    lastIssueKey = '';
+    retry = 0;
+    emptyStreak = 0;
+    noPaneStreak = 0;
+    hasRendered = false;
+    lastHref = location.href;
+    lastTitle = document.title;
+
+    P.unmount();
+    console.log(TAG + ' 已停用 · 面板与页面监听全部释放');
+  }
+
+  /* 幂等：storage 事件与本地点击可能同时到达，重复调用不该重复 boot */
+  function apply(on) {
+    on = !!on;
+    if (on === enabled) return;
+    enabled = on;
+    if (on) boot();
+    else teardown();
+  }
+
+  function start() {
+    if (!SW) {
+      /* 开关模块缺失时按启用处理：让整站失效比"开关不生效"严重得多。 */
+      apply(true);
+      return;
+    }
+    SW.onChange(function (on) { apply(on); });
+    SW.get().then(apply, function () { apply(true); });
+  }
+
+  start();
 })();

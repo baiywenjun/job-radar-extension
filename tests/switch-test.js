@@ -80,6 +80,14 @@ w.document.title = 'FDE招聘 - 2026年人才招聘信息 - BOSS直聘';
 
 let saveMessages = 0;
 w.chrome = {
+  /* switch.js 是内容脚本的必需依赖（缺失时 main.js 会判为脚本未加载并整体退出），
+     桩里必须给出 storage.local，否则开关读不到、页面根本不启动。 */
+  storage: {
+    local: {
+      get: function (k, cb) { if (cb) setImmediate(function () { cb({}); }); },
+      set: function (o, cb) { if (cb) setImmediate(cb); }
+    }
+  },
   runtime: {
     lastError: null,
     sendMessage: function (msg, cb) {
@@ -95,6 +103,7 @@ w.chrome = {
 /* 按 manifest.json 的顺序加载，最后加载 main.js 触发 init() */
 [
   'src/common/util.js',
+  'src/common/switch.js',
   'src/common/rules.js',
   'src/common/sites.js',
   'src/common/verdict.js',

@@ -6,11 +6,16 @@
   'use strict';
 
   var U = window.JR_UTIL;
+  var SW = window.JR_SWITCH;
   var current = 'profiles';
   var lastNonSettings = 'profiles';
 
   var elTabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
   var elCost = document.getElementById('costBar');
+  var elSwitch = document.getElementById('enSwitch');
+  var elToggle = document.getElementById('enToggle');
+  var elSwitchTxt = document.getElementById('enText');
+  var elOffBar = document.getElementById('offBar');
   var views = {
     profiles: document.getElementById('view-profiles'),
     library: document.getElementById('view-library'),
@@ -87,6 +92,37 @@
     });
   }
 
+  /* ---------- 启用 / 停用 ----------
+   * 一处状态、三处呈现：滑块位置、文字、停用横幅。
+   * 少了横幅，用户关掉滑块之后看到的还是一个功能完整的弹窗，
+   * 只会以为网页面板坏了。
+   */
+  function paintEnabled(on) {
+    on = !!on;
+    if (elToggle) elToggle.checked = on;
+    if (elSwitch) elSwitch.classList.toggle('off', !on);
+    if (elSwitchTxt) elSwitchTxt.textContent = on ? '已启用' : '已停用';
+    if (elOffBar) elOffBar.classList.toggle('on', !on);
+  }
+
+  function initSwitch() {
+    if (!SW || !elToggle) return;
+
+    SW.get().then(paintEnabled, function () { paintEnabled(true); });
+
+    elToggle.addEventListener('change', function () {
+      var want = elToggle.checked;
+      /* 先画再写：写入是异步的，等回包再画会让滑块明显卡一下。
+         写失败必须翻回去——停在「已停用」而实际还在跑，是最坏的一种不一致。 */
+      paintEnabled(want);
+      SW.set(want).catch(function (e) {
+        paintEnabled(!want);
+        if (elSwitchTxt) elSwitchTxt.textContent = '未能保存';
+        console.warn('[岗位雷达] 开关未保存：', (e && e.message) || e);
+      });
+    });
+  }
+
   elTabs.forEach(function (t) {
     t.addEventListener('click', function () {
       activate(t.getAttribute('data-view'));
@@ -112,5 +148,6 @@
   if (window.JR_VIEW_LIBRARY) window.JR_VIEW_LIBRARY.init();
   if (window.JR_VIEW_PROFILES) window.JR_VIEW_PROFILES.init();
   if (window.JR_VIEW_SETTINGS) window.JR_VIEW_SETTINGS.init();
+  initSwitch();
   refreshCost();
 })();

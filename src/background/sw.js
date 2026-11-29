@@ -6,6 +6,7 @@
  * MV3 的 service worker 会被休眠，所有逻辑都做成事件驱动、无常驻状态。
  */
 importScripts(
+  '../common/switch.js',
   '../common/settings.js',
   '../common/profiles.js',
   '../common/prompt.js',
@@ -395,6 +396,25 @@ chrome.runtime.onConnect.addListener(function (port) {
     }
 
     running = true;
+
+    /* 兜底闸门：开关关闭时拒绝来自内容脚本的判定请求。
+       正常路径上停用后内容脚本根本不会发起，但开关切换的那一刻可能还有一次
+       在途请求——不拦就会在「已停用」之后照样花掉一次钱。 */
+    var gate = (fromTab && JR_SWITCH) ? JR_SWITCH.get() : Promise.resolve(true);
+    gate.then(function (on) {
+      if (!on) {
+        post({ type: 'FAIL', code: 'E_DISABLED', error: '岗位雷达已停用，本次未发送请求' });
+        running = false;
+        return;
+      }
+      runJudge(msg);
+    }, function () {
+      /* 读开关失败按启用：宁可多花一次，也别因一次读取异常吞掉请求 */
+      runJudge(msg);
+    });
+  });
+
+  function runJudge(msg) {
     var dryRun = !!msg.dryRun;
     var lastDelta = 0;
 
@@ -461,7 +481,7 @@ chrome.runtime.onConnect.addListener(function (port) {
     }).then(function () {
       running = false;
     });
-  });
+  }
 });
 
 chrome.runtime.onInstalled.addListener(function (details) {

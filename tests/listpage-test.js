@@ -102,6 +102,14 @@ function boot(html, url) {
   });
   const w = dom.window;
   w.chrome = {
+    /* switch.js 是内容脚本的必需依赖：缺失时 main.js 会判定「脚本未加载」并整体退出。
+       桩里必须有 storage.local，否则开关读不到，页面根本不启动。 */
+    storage: {
+      local: {
+        get: function (k, cb) { if (cb) setImmediate(function () { cb({}); }); },
+        set: function (o, cb) { if (cb) setImmediate(cb); }
+      }
+    },
     runtime: {
       lastError: null,
       sendMessage: function (msg, cb) {
@@ -113,6 +121,7 @@ function boot(html, url) {
   };
   [
     'src/common/util.js',
+    'src/common/switch.js',
     'src/common/rules.js',
     'src/common/sites.js',
     'src/common/verdict.js',

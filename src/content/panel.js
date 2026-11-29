@@ -14,12 +14,23 @@
         return global.chrome.runtime.getManifest().version;
       }
     } catch (e) { /* 非扩展环境 */ }
-    return '0.3.2';
+    return '0.3.3';
   })();
 
   function brand() {
     return '<div class="jr-brand"><span class="jr-dot"></span>岗位雷达' +
       '<span class="jr-version">白橙版 v' + VERSION + '</span></div>';
+  }
+
+  /* 电源键：停用岗位雷达。title 里必须写清去哪儿再打开，
+     否则面板一消失，用户就只剩"工具坏了"这一个解释。 */
+  function powerBtn() {
+    return '<button class="jr-icon power" data-act="power" title="停用岗位雷达（网页上的面板不再出现，可在扩展弹窗重新启用）" ' +
+      'aria-label="停用岗位雷达">' +
+      '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">' +
+      '<path d="M6 1.4v4.1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+      '<path d="M3.15 3.2a4.15 4.15 0 1 0 5.7 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>' +
+      '</svg></button>';
   }
 
   var CSS = `
@@ -49,6 +60,11 @@
 .jr-icon{border:1px solid var(--line);background:#fff;color:var(--ink3);width:24px;height:24px;
   border-radius:6px;cursor:pointer;font-size:13px;line-height:1;display:grid;place-items:center;padding:0}
 .jr-icon:hover{border-color:var(--accent);color:var(--accent)}
+/* 电源键是"让工具停下"的动作，悬停时用红色和右边的展开/收起区分开。
+   图标用内联 SVG 而不是 ⏻ 字符：那个字形并非所有平台都有，
+   缺字时会变成一个方块，反而比没有按钮更让人困惑。 */
+.jr-icon.power:hover{border-color:var(--bad);color:var(--bad)}
+.jr-icon svg{display:block}
 .jr-body{overflow-y:auto;padding:13px;flex:1 1 auto;background:#fffdfb}
 .jr-body::-webkit-scrollbar{width:7px}
 .jr-body::-webkit-scrollbar-thumb{background:#edc79f;border-radius:4px}
@@ -288,6 +304,26 @@
     if (host) host.style.display = 'none';
   }
 
+  /* 停用：把宿主整块摘掉，而不是 display:none。
+     只隐藏的话，面板里的下拉、按钮、绑在 shadow 上的监听都还挂在页面里；
+     用户点「停用」的意思是这一页别再管它，留着等于骗他。
+     之后 show()/notice() 会重新 mount()，所以这里必须把引用一起清空。 */
+  function unmount() {
+    if (host && host.parentNode) {
+      try { host.parentNode.removeChild(host); } catch (e) { /* 已被页面 SPA 移除 */ }
+    }
+    host = null;
+    shadow = null;
+    root = null;
+    bound = false;
+    lastData = null;
+    busyText = '';
+    noticeKey = '';
+    noticeHtml = '';
+    /* mini / prefLoaded 刻意不清：收起与否是界面偏好，与"是否启用"是两件事，
+       停用再启用不该顺手抹掉用户之前的选择。 */
+  }
+
   function show(data, h) {
     mount();
     handlers = h || handlers;
@@ -350,6 +386,7 @@
       '<div class="jr-spacer"></div>' +
       '<button class="jr-icon" data-act="re-extract" title="重新抽取">↻</button>' +
       '<button class="jr-icon" data-act="toggle" title="收起为图标">－</button>' +
+      powerBtn() +
       '<button class="jr-icon" data-act="dismiss" title="关闭">×</button>' +
       '</div>' +
       '<div class="jr-body">' +
@@ -618,6 +655,7 @@
       '<div class="jr-spacer"></div>' +
       '<button class="jr-icon" data-act="re-extract" title="重新抽取">↻</button>' +
       '<button class="jr-icon" data-act="toggle" title="收起为方形图标">－</button>' +
+      powerBtn() +
       '</div>' +
       stdBar(d) +
       prog +
@@ -668,6 +706,8 @@
         setMini(!mini);
       } else if (act === 'dismiss') {
         hide();
+      } else if (act === 'power' && handlers.onPower) {
+        handlers.onPower();
       } else if (act === 'save' && handlers.onSave) {
         handlers.onSave(lastData);
       } else if (act === 'copy' && handlers.onCopy) {
@@ -722,6 +762,7 @@
     show: show,
     notice: notice,
     hide: hide,
+    unmount: unmount,
     setBusy: setBusy,
     markSaved: markSaved,
     update: update,

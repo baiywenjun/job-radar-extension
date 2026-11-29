@@ -406,5 +406,31 @@ check('诊断态：提供关闭按钮', !!host.shadowRoot.querySelector('[data-a
 fireClick('[data-act="dismiss"]');
 check('诊断态：点击关闭后面板隐藏', host.style.display === 'none');
 
+/* ---------- 用例 7：停用入口与拆卸 ----------
+   电源键存在于两种面板（岗位态 / 诊断态）：抽不到岗位时用户更需要一个
+   "先让它停下来"的入口，而不是只能忍着。
+   unmount 必须是"从文档里摘掉"而不是 display:none——留着一个隐藏的面板
+   等于把下拉、按钮、监听全留在页面上。 */
+check('面板：诊断态面板也带电源键', !!host.shadowRoot.querySelector('[data-act="power"]'));
+check('面板：电源键有说明去哪儿重新启用',
+  (host.shadowRoot.querySelector('[data-act="power"]').getAttribute('title') || '').indexOf('扩展弹窗') !== -1,
+  host.shadowRoot.querySelector('[data-act="power"]').getAttribute('title'));
+
+P.unmount();
+check('面板：unmount 后宿主离开文档', document.getElementById('jr-radar-host') === null);
+
+P.show({
+  key: 'demo-key-2',
+  fields: f1,
+  ev: ev1,
+  saved: false,
+  seenCount: 0,
+  staleDays: 0
+}, {});
+const host2 = document.getElementById('jr-radar-host');
+check('面板：unmount 后 show 能重建宿主', !!host2 && !!host2.shadowRoot);
+check('面板：重建后能正常渲染', !!(host2 && host2.shadowRoot.querySelector('.jr-panel')));
+check('面板：岗位态面板带电源键', !!(host2 && host2.shadowRoot.querySelector('[data-act="power"]')));
+
 console.log('\n结果：通过 ' + pass + ' / 失败 ' + fail);
 process.exit(fail ? 1 : 0);

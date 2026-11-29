@@ -45,6 +45,30 @@ header{
 }
 .icon-btn:hover{border-color:var(--accent);color:var(--accent)}
 
+/* 总开关：不用 <input type=checkbox> 的原生外观——原生勾选框在橙色系里很突兀，
+   尺寸也不受控。保留 input 是为了键盘与无障碍，视觉由 .track 承担。 */
+.switch{display:flex;align-items:center;gap:7px;cursor:pointer;user-select:none}
+.switch input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.switch .track{
+  position:relative;width:34px;height:19px;border-radius:999px;background:#d9cdbf;
+  transition:background .16s;flex:0 0 auto
+}
+.switch .track::after{
+  content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(80,45,10,.28);transition:transform .16s
+}
+.switch input:checked + .track{background:var(--accent)}
+.switch input:checked + .track::after{transform:translateX(15px)}
+.switch input:focus-visible + .track{outline:2px solid var(--accent);outline-offset:2px}
+.switch .txt{font-size:11.5px;font-weight:600;color:#a34400;white-space:nowrap}
+.switch.off .txt{color:var(--ink3)}
+
+/* 停用横幅：颜色刻意压低。它不是警报，只是"现在不工作"的状态说明。 */
+.offbar{display:none;align-items:baseline;gap:8px;padding:7px 16px;font-size:11.5px;
+  background:#f4f1ec;border-bottom:1px solid #e3dcd2;color:var(--ink3);flex:0 0 auto}
+.offbar.on{display:flex}
+.offbar b{color:var(--ink2);white-space:nowrap}
+
 /* ---------- 视图容器 ---------- */
 main{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .view{display:none;flex:1 1 auto;min-height:0;flex-direction:column}

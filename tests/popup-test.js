@@ -112,6 +112,7 @@ function makeArea(store) {
 
 const sent = [];
 let payloadReply = { ok: true, payload: null };
+const localStore = {};
 
 win.chrome = {
   runtime: {
@@ -140,7 +141,7 @@ win.chrome = {
       });
     }
   },
-  storage: { local: makeArea({}), session: makeArea({}) },
+  storage: { local: makeArea(localStore), session: makeArea({}) },
   permissions: {
     contains(q, cb) { setImmediate(() => cb(true)); },
     request(q, cb) { setImmediate(() => cb(true)); }
@@ -152,6 +153,7 @@ let evalError = null;
 try {
   [
     '../common/util.js',
+    '../common/switch.js',
     '../common/rules.js',
     '../common/sites.js',
     '../common/db.js',
@@ -168,7 +170,7 @@ try {
 } catch (e) {
   evalError = e;
 }
-check('十个脚本求值不抛错', evalError === null, evalError && evalError.message);
+check('十一个脚本求值不抛错', evalError === null, evalError && evalError.message);
 
 const $ = (sel) => win.document.querySelector(sel);
 const viewOf = (name) => win.document.getElementById('view-' + name);
@@ -323,6 +325,38 @@ function wait(ms) {
   check('空正文不会把按钮变成取消',
     win.document.getElementById('pfDryRun').textContent === '开始试跑',
     win.document.getElementById('pfDryRun').textContent);
+
+  /* ---- 启用 / 停用（0.3.3） ----
+     一处状态三处呈现：滑块、文字、横幅。少任何一处，
+     用户关掉开关后看到的仍是个功能完整的弹窗，只会以为网页面板坏了。 */
+  const tgl = win.document.getElementById('enToggle');
+  const offBar = win.document.getElementById('offBar');
+  const swWrap = win.document.getElementById('enSwitch');
+
+  check('顶栏有启用开关', !!tgl);
+  check('初始为启用（存储为空即启用）', tgl.checked === true);
+  check('开关文字为「已启用」', win.document.getElementById('enText').textContent === '已启用',
+    win.document.getElementById('enText').textContent);
+  check('停用横幅初始不显示', !offBar.classList.contains('on'));
+
+  tgl.checked = false;
+  tgl.dispatchEvent(new win.Event('change'));
+  await wait(20);
+  check('关掉开关：文字变「已停用」', win.document.getElementById('enText').textContent === '已停用',
+    win.document.getElementById('enText').textContent);
+  check('关掉开关：滑块进入 off 态', swWrap.classList.contains('off'));
+  check('关掉开关：停用横幅出现', offBar.classList.contains('on'));
+  check('关掉开关：横幅说明"网页面板不再出现"',
+    offBar.textContent.indexOf('悬浮面板不再出现') !== -1, offBar.textContent);
+  check('关掉开关：写入本机存储', localStore.jrEnabled === false,
+    JSON.stringify(localStore));
+
+  tgl.checked = true;
+  tgl.dispatchEvent(new win.Event('change'));
+  await wait(20);
+  check('再打开：文字回到「已启用」', win.document.getElementById('enText').textContent === '已启用');
+  check('再打开：横幅收起', !offBar.classList.contains('on'));
+  check('再打开：存储恢复 true', localStore.jrEnabled === true, JSON.stringify(localStore));
 
   console.log('\n' + pass + ' 通过 / ' + fail + ' 失败');
   process.exit(fail ? 1 : 0);
